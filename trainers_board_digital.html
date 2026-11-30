@@ -1585,6 +1585,7 @@
     stroke-width: 3.3;
     stroke-linecap: round;
   }
+  .wire-group.locked .wire-core { filter: drop-shadow(0 0 3px #facc15) drop-shadow(0 0 1px #facc15); }
   .wire-group.selected .wire-core {
     stroke-width: 5.2;
     filter: drop-shadow(0 0 6px rgba(255, 255, 255, 0.75));
@@ -2412,6 +2413,16 @@
   ::-webkit-scrollbar { width: 7px; height: 7px; }
   ::-webkit-scrollbar-track { background: #10141b; }
   ::-webkit-scrollbar-thumb { background: #2d3748; border-radius: 4px; }
+
+  /* ===== Sliding instrument ribbon (OS / FG / DC) ===== */
+  #instRibbon { position: absolute; right: 0; bottom: 54px; z-index: 63; display: flex; align-items: center; gap: 6px;
+    padding: 4px 6px 4px 6px; max-width: calc(100% - 8px); background: rgba(15,23,42,0.92); border: 1px solid #334155; border-right: 0;
+    border-radius: 999px 0 0 999px; box-shadow: 0 6px 18px rgba(0,0,0,0.5); transition: transform .25s ease; }
+  #instRibbon.hidden { transform: translateX(105%); pointer-events: none; }
+  #instRibbon .osc-fab, #instRibbon .sfg-fab, #instRibbon .psu-fab { position: static !important; right: auto !important; bottom: auto !important; flex-shrink: 0; }
+  .ribbon-tab { height: 30px; min-width: 28px; padding: 0 8px; border-radius: 999px; border: 1px solid #475569; background: #1e293b; color: #e2e8f0; font: 900 16px/1 system-ui, sans-serif; cursor: pointer; flex-shrink: 0; }
+  #ribbonShow { position: absolute; right: 0; bottom: 54px; z-index: 63; border-radius: 999px 0 0 999px; border-right: 0; height: 36px; opacity: 0; pointer-events: none; transition: opacity .2s; }
+  #ribbonShow.visible { opacity: 1; pointer-events: auto; }
 </style>
 </head>
 <body>
@@ -2606,6 +2617,12 @@
           <span class="mini-ctrl-title">Live Controls (10 LEDs &amp; 14 Switches)</span>
           <button class="sheet-close-btn" id="btnCloseMiniCtrl" style="min-width:28px;min-height:28px;font-size:14px;">✕</button>
         </div>
+        <div style="display:flex;gap:6px;padding:4px 8px;flex-wrap:wrap;">
+          <button type="button" class="btn" id="btnLockMode" title="Tap this, then tap wires to lock or unlock them">🔒 Lock wire</button>
+          <button type="button" class="btn" id="btnHideMode" title="Tap this, then tap an IC or a wire to make it invisible">🙈 Hide</button>
+          <button type="button" class="btn" id="btnHiddenTab" title="List of invisible components">👁 Hidden (0)</button>
+        </div>
+        <div id="hiddenList" style="display:none;padding:4px 8px 8px;font-size:12px;color:#cbd5e1;"></div>
         <div class="mini-led-strip">
           <div class="mini-leds-row" id="miniLedsRow"></div>
           <div class="mini-led-val mono">
@@ -4284,7 +4301,7 @@
     return JSON.stringify({
       boards: bbRots.slice(),
       pos: bbRots.map((_, i) => bbPos[i] || null),
-      ics: state.ics.map(ic => ({ id: ic.id, type: ic.type, board: ic.board, row: ic.row, side: ic.side })),
+      ics: state.ics.map(ic => ({ id: ic.id, type: ic.type, board: ic.board, row: ic.row, side: ic.side, ...(ic.hidden ? { hidden: true, hname: ic.hname } : {}) })),
       wires: state.wires.map(w => ({ ...w })),
       labels: labels.map(l => ({ ...l }))
     });
@@ -4966,7 +4983,9 @@
     { id: 'analog', label: 'OpAmp/Pwr' },
     { id: 'semi',   label: 'FET/BJT' },
     { id: 'mixed',  label: 'Special' },
-    { id: 'disc',   label: 'Discrete' }
+    { id: 'disc',   label: 'Discrete' },
+    { id: 'custom', label: 'Custom IC' },
+    { id: 'pins',   label: '📌 Pin layout' }
   ];
   const IC_CAT_TITLES = {
     gate:   'Logic Gates (74xx DIP-14)',
@@ -4974,10 +4993,151 @@
     analog: 'Op-Amps, Comparators, Timers & Regulators',
     semi:   'MOSFETs, BJTs, JFETs, IGBT, GaN & Thyristors',
     mixed:  'Diodes, Optocouplers, Relays, Crystals & Switches',
+    custom: 'Custom ICs (made with the Custom IC Maker)',
     disc:   'Discrete Parts — real TO-92 / TO-220 / axial packages (true leg count)'
   };
   let icTrayFilterCat = 'all';
   let icTraySearch = '';
+
+  /* ==================== CUSTOM IC MAKER ==================== */
+  const CUSTOM_IC_KEY = 'trainerCustomIcs';
+  function compileLogic(src, nPins) {
+    const TOK = /p\d+|\d+(?:\.\d+)?|[A-Za-z]+|[!~&*|+^()]/g;
+    const toks = src.match(TOK) || [];
+    if (!toks.length) throw new Error('Empty equation');
+    if (src.replace(TOK, '').trim() !== '') throw new Error('Unsupported character in "' + src + '"');
+    let i = 0; const peek = () => toks[i], next = () => toks[i++], U = t => (t || '').toUpperCase();
+    function atom() {
+      const t = next();
+      if (t === undefined) throw new Error('Incomplete equation');
+      if (t === '(') { const f = or(); if (next() !== ')') throw new Error('Missing )'); return f; }
+      if (U(t) === 'CLK') {
+        if (next() !== '(') throw new Error('Write CLK(frequency), e.g. CLK(2)');
+        const hz = parseFloat(next());
+        if (!(hz >= 0.01 && hz <= 20)) throw new Error('CLK frequency must be 0.01 to 20 Hz');
+        if (next() !== ')') throw new Error('Missing ) after CLK frequency');
+        return () => Math.floor(performance.now() * hz * 2 / 1000) % 2;
+      }
+      if (/^p\d+$/i.test(t)) { const n = +t.slice(1); if (n < 1 || n > nPins) throw new Error('Pin ' + n + ' does not exist'); return r => r(n) ? 1 : 0; }
+      if (t === '0') return () => 0;
+      if (t === '1') return () => 1;
+      throw new Error('Unknown word "' + t + '"');
+    }
+    function not() { const t = peek(); if (t === '!' || t === '~' || U(t) === 'NOT') { next(); const f = not(); return r => f(r) ? 0 : 1; } return atom(); }
+    const bin = (sub, ops) => function () {
+      let f = sub();
+      while (Object.prototype.hasOwnProperty.call(ops, U(peek()))) { const o = ops[U(next())], a = f, b = sub(); f = r => o(a(r), b(r)); }
+      return f;
+    };
+    const and = bin(not, { '&': (a, b) => a & b, '*': (a, b) => a & b, AND: (a, b) => a & b, NAND: (a, b) => (a & b) ? 0 : 1 });
+    const xor = bin(and, { '^': (a, b) => a ^ b, XOR: (a, b) => a ^ b, XNOR: (a, b) => (a ^ b) ? 0 : 1 });
+    const or = bin(xor, { '|': (a, b) => a | b, '+': (a, b) => a | b, OR: (a, b) => a | b, NOR: (a, b) => (a | b) ? 0 : 1 });
+    const f = or();
+    if (i < toks.length) throw new Error('Unexpected "' + toks[i] + '"');
+    return f;
+  }
+  function defineCustomIc(spec) {
+    const code = String(spec.code || '').trim().toUpperCase().replace(/[^A-Z0-9_\-]/g, '');
+    const pins = +spec.pins;
+    if (!code) throw new Error('Give the IC a name');
+    if (IC_LIBRARY[code] && !IC_LIBRARY[code].customIc) throw new Error(code + ' is a built-in part - pick another name');
+    if (!(pins >= 4 && pins <= 80 && pins % 2 === 0)) throw new Error('Pins must be even, from 4 to 80');
+    const gnd = pins / 2, vcc = pins, outs = [], pinNames = {}, seen = new Set();
+    String(spec.lines || '').split('\n').map(l => l.trim()).filter(Boolean).forEach(l => {
+      const m = l.match(/^(\d+)\s*=\s*(.+)$/);
+      if (!m) throw new Error('Line must look like  5 = !(p1 & p2): ' + l);
+      const o = +m[1];
+      if (o < 1 || o > pins || o === gnd || o === vcc) throw new Error('Output pin ' + o + ' is not allowed (GND=' + gnd + ', VCC=' + vcc + ')');
+      if (seen.has(o)) throw new Error('Pin ' + o + ' has two equations');
+      seen.add(o); outs.push([o, compileLogic(m[2], pins)]);
+      pinNames[o] = 'O' + o;
+    });
+    if (!outs.length) throw new Error('Add at least one output equation');
+    for (let p = 1; p <= pins; p++) if (!pinNames[p]) pinNames[p] = p === gnd ? 'GND' : p === vcc ? 'VCC' : 'I' + p;
+    IC_LIBRARY[code] = {
+      code, name: spec.name || code, category: 'custom', pins, vcc, gnd, customIc: true, usesClk: /CLK\s*\(/i.test(String(spec.lines || '')),
+      desc: 'Custom ' + pins + '-pin IC (GND pin ' + gnd + ', VCC pin ' + vcc + '). ' + outs.length + ' output(s).',
+      pinNames, spec: { code, name: spec.name || code, pins, lines: spec.lines },
+      eval: r => { const o = {}; for (const [p, f] of outs) o[p] = f(r); return o; }
+    };
+    return IC_LIBRARY[code];
+  }
+  function saveCustomIcSpec(s) {
+    try { const a = JSON.parse(localStorage.getItem(CUSTOM_IC_KEY) || '[]').filter(x => x.code !== s.code); a.push(s); localStorage.setItem(CUSTOM_IC_KEY, JSON.stringify(a)); } catch (e) {}
+  }
+  try { JSON.parse(localStorage.getItem(CUSTOM_IC_KEY) || '[]').forEach(s => { try { defineCustomIc(s); } catch (e) {} }); } catch (e) {}
+  // Re-run the simulation while a placed custom IC uses CLK(), so its output keeps toggling.
+  setInterval(() => {
+    try { if (state.powerOn && state.ics.some(ic => IC_LIBRARY[ic.type] && IC_LIBRARY[ic.type].usesClk)) runSimulation(); } catch (e) {}
+  }, 50);
+  function autoFillCustomLines(type, nin, pins) {
+    if (type === 'CLOCK') return '1 = CLK(' + nin + ')\n' + (pins - 1) + ' = !CLK(' + nin + ')';
+    const gnd = pins / 2, pool = []; for (let p = 1; p < pins; p++) if (p !== gnd) pool.push(p);
+    if (type === 'NOT') nin = 1;
+    const join = { AND: ' & ', NAND: ' & ', OR: ' | ', NOR: ' | ', XOR: ' ^ ', XNOR: ' ^ ', NOT: '' }[type], neg = /^(NAND|NOR|XNOR|NOT)$/.test(type);
+    const lines = [];
+    for (let k = 0; k + nin + 1 <= pool.length; k += nin + 1) {
+      const ins = pool.slice(k, k + nin).map(p => 'p' + p).join(join);
+      lines.push(pool[k + nin] + ' = ' + (neg ? '!(' + ins + ')' : ins));
+    }
+    return lines.join('\n');
+  }
+  function openCustomIcMaker() {
+    let m = document.getElementById('customIcModal');
+    if (!m) {
+      m = document.createElement('div'); m.className = 'modal-backdrop'; m.id = 'customIcModal';
+      const st = 'width:100%;box-sizing:border-box;background:#0f172a;color:#e2e8f0;border:1px solid #334155;border-radius:6px;padding:6px;font:600 13px ui-monospace,monospace;';
+      m.innerHTML = `<div class="modal-card" style="max-height:92vh;overflow:auto;">
+        <h3>Custom IC Maker</h3>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:12px;color:#cbd5e1;">
+          <label>IC type<select id="cicType" style="${st}"><option>NAND</option><option>NOR</option><option>AND</option><option>OR</option><option>XOR</option><option>XNOR</option><option>NOT</option><option value="CLOCK">Instrument: Clock</option><option value="CUSTOM">Custom equations</option></select></label>
+          <label>IC name<input id="cicName" style="${st}" value="MYNAND4" /></label>
+          <label>Size (pins, even, 4-80)<input id="cicPins" type="number" min="4" max="80" step="2" value="30" style="${st}" /></label>
+          <label><span id="cicNinLbl">Inputs per gate</span><input id="cicNin" type="number" min="1" max="12" value="4" style="${st}" /></label>
+        </div>
+        <p style="font-size:11.5px;color:#94a3b8;margin:8px 0 4px;">Pins are mirrored: GND is the last pin of the left side, VCC is the last pin of the right side. Each line is <b>outputPin = equation</b>. Inputs are the pins you use as p1, p2... Group example: <span class="mono">5 = !(p1 &amp; p2 &amp; p3 &amp; p4)</span>. Instrument: <b>CLK(hz)</b> gives a live square wave (0.01-20 Hz), e.g. <span class="mono">5 = CLK(2) &amp; p1</span>. Operators: ! ~ NOT, &amp; * AND, ^ XOR, | + OR, NAND, NOR, XNOR, ( ).</p>
+        <textarea id="cicLines" rows="7" spellcheck="false" style="${st}"></textarea>
+        <div id="cicErr" style="color:#fca5a5;font-size:12px;min-height:16px;margin-top:4px;"></div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
+          <button class="btn" id="cicAuto">Auto-group</button><button class="btn" id="cicDone">Done</button><button class="btn" id="cicExport">Share JSON</button><button class="btn" id="cicImport">Import JSON</button><button class="btn" id="cicCancel">Close</button>
+          <input type="file" id="cicFile" accept=".json,application/json" style="display:none" />
+        </div></div>`;
+      document.body.appendChild(m);
+      const $ = id => m.querySelector('#' + id);
+      const fill = () => { $('cicLines').value = autoFillCustomLines($('cicType').value, +$('cicNin').value || 1, +$('cicPins').value || 14); };
+      const spec = () => ({ code: $('cicName').value, name: $('cicName').value, pins: +$('cicPins').value, lines: $('cicLines').value });
+      $('cicType').addEventListener('change', () => {
+        const t = $('cicType').value;
+        $('cicNin').disabled = t === 'NOT';
+        $('cicNinLbl').textContent = t === 'CLOCK' ? 'Frequency (Hz, 0.01-20)' : 'Inputs per gate';
+        if (t === 'CLOCK') $('cicNin').value = 1; else if (+$('cicNin').value < 1 || $('cicNin').dataset.clk) $('cicNin').value = 4;
+        $('cicNin').dataset.clk = t === 'CLOCK' ? '1' : '';
+        if (t !== 'CUSTOM') fill();
+      });
+      $('cicAuto').addEventListener('click', () => { if ($('cicType').value === 'CUSTOM') $('cicType').value = 'NAND'; fill(); $('cicErr').textContent = ''; });
+      $('cicDone').addEventListener('click', () => {
+        try { const d = defineCustomIc(spec()); saveCustomIcSpec(d.spec); populateIcTrays(); showToast(d.code + ' saved under Custom IC', 'ok'); m.classList.remove('open'); $('cicErr').textContent = ''; }
+        catch (e) { $('cicErr').textContent = e.message; }
+      });
+      $('cicExport').addEventListener('click', () => {
+        try { const d = defineCustomIc(spec()); saveCustomIcSpec(d.spec); } catch (e) { $('cicErr').textContent = e.message; return; }
+        let all = []; try { all = JSON.parse(localStorage.getItem(CUSTOM_IC_KEY) || '[]'); } catch (e) {}
+        const blob = new Blob([JSON.stringify({ format: 'trainer-custom-ics-v1', ics: all }, null, 2)], { type: 'application/json' });
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'trainer-custom-ics.json'; a.click();
+      });
+      $('cicImport').addEventListener('click', () => $('cicFile').click());
+      $('cicFile').addEventListener('change', async e => {
+        const f = e.target.files[0]; if (!f) return;
+        try { const j = JSON.parse(await f.text()); let n = 0; (j.ics || []).forEach(s => { try { const d = defineCustomIc(s); saveCustomIcSpec(d.spec); n++; } catch (x) {} }); populateIcTrays(); showToast(n + ' custom IC(s) imported', 'ok'); }
+        catch (x) { $('cicErr').textContent = 'Not a valid custom IC file'; }
+        e.target.value = '';
+      });
+      $('cicCancel').addEventListener('click', () => m.classList.remove('open'));
+      fill();
+    }
+    m.classList.add('open');
+  }
+  document.addEventListener('click', e => { if (e.target.closest && e.target.closest('.custom-ic-open')) openCustomIcMaker(); });
 
   function populateIcTrays() {
     const trays = [
@@ -4986,6 +5146,7 @@
     ].filter(Boolean);
 
     const buildListHtml = (query, cat) => {
+      if (cat === 'pins') return window.__pinLayoutHtml ? window.__pinLayoutHtml() : '';
       const q = (query || '').trim();
       const qUp = q.toUpperCase();
       const aliasHit = q ? resolveIcType(q) : null;
@@ -5023,7 +5184,7 @@
         return hdr + `<div class="ic-grid">${matches.map(d => card(d, d.code === aliasHit ? 'MATCH' : '')).join('')}</div>`;
       }
 
-      const cats = cat === 'all' ? ['disc', 'gate', 'msi', 'analog', 'semi', 'mixed'] : [cat];
+      const cats = cat === 'all' ? ['custom', 'disc', 'gate', 'msi', 'analog', 'semi', 'mixed'] : [cat];
       return cats.map(c => {
         const list = all.filter(d => d.category === c);
         if (!list.length) return '';
@@ -5077,6 +5238,7 @@
           <div class="ic-search-hint"></div>
           <div class="ic-cat-tabs">
             ${IC_TRAY_CATS.map(c => `<button type="button" class="ic-cat-tab${c.id === icTrayFilterCat ? ' active' : ''}" data-cat="${c.id}">${c.label}</button>`).join('')}
+            <button type="button" class="btn custom-ic-open">＋ New custom IC</button>
           </div>
         </div>
         <div class="ic-tray-list" style="padding-top:6px;"></div>
@@ -5557,8 +5719,8 @@
     return `translate(${m.ox.toFixed(2)}px, ${m.oy.toFixed(2)}px)${m.rot ? ' rotate(-90deg)' : ''}`;
   }
 
-  function renderIcs() { renderIcsCore(); renderLabels(); }
-  function renderWires() { renderWiresCore(); renderLabels(); }
+  function renderIcs() { renderIcsCore(); renderLabels(); if (window.__hiddenUi) window.__hiddenUi(); if (window.__pinLayoutHtml && icTrayFilterCat === 'pins') populateIcTrays(); }
+  function renderWires() { renderWiresCore(); renderLabels(); if (window.__hiddenUi) window.__hiddenUi(); }
   function renderIcsCore() {
     elIcLayer.innerHTML = '';
     const bbLayers = [];
@@ -5574,6 +5736,14 @@
       const def = IC_LIBRARY[ic.type];
       const rect = getIcLocalRect(ic.board, ic.row, def.pins, ic.side, def.pkg === 'sip');
       if (!rect) continue;
+      if (ic.hidden && state.revealIcId !== ic.id) {
+        const gh = document.createElement('div');
+        gh.style.cssText = `position:absolute;pointer-events:none;left:${rect.left}px;top:${rect.top}px;width:${rect.width}px;height:${rect.height}px;border:1.5px dashed rgba(148,163,184,.8);border-radius:4px;background:rgba(148,163,184,.07);`;
+        const nm = String(icLabel(ic)).replace(/[<>&]/g, '');
+        gh.innerHTML = `<span class="mono" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:9px;font-weight:800;color:#94a3b8;white-space:nowrap;">${nm}</span>`;
+        (bbLayers[ic.board] || elIcLayer).appendChild(gh);
+        continue;
+      }
 
       if (def.pkg === 'sip') {
         const sel = state.selectedIcId === ic.id;
@@ -5708,16 +5878,208 @@
     return cycle[state.wires.length % cycle.length];
   }
 
+  /* ===== IC labels, hidden-wire tags, pin layout viewer ===== */
+  function icLabel(ic) {
+    const def = IC_LIBRARY[ic.type];
+    if (ic.hname) return ic.hname;
+    const same = state.ics.filter(x => x.type === ic.type);
+    return same.length > 1 ? `${def.code}(${same.indexOf(ic) + 1})` : def.code;
+  }
+  function pinTagMap() {
+    const m = new Map();
+    state.ics.forEach(ic => {
+      const def = IC_LIBRARY[ic.type]; if (!def) return;
+      const lb = icLabel(ic);
+      for (let p = 1; p <= def.pins; p++) { try { m.set(getIcPinStripId(ic, p), `${lb} p${p}`); } catch (e) {} }
+    });
+    return m;
+  }
+  function wireLevel(w) {
+    const st = state.sim && state.sim.stripState && state.sim.stripState.get(getStripId(w.from));
+    return ({ H: '1', L: '0', Z: 'Z', SHORT: '!' })[st] || '';
+  }
+  function wireEndLabel(nodeId) {
+    const t = pinTagMap().get(getStripId(nodeId));
+    if (t) return t;
+    const nd = nodeRegistry.get(nodeId);
+    return (nd && (nd.shortLabel || nd.label)) || nodeId;
+  }
+  function probePins(def) {
+    const reads = new Set(), outs = {};
+    for (const v of [0, 1]) {
+      try { Object.assign(outs, def.eval(n => { reads.add(n); return v; }, { count: 0, lastStableClk: 0, seenClk: 0 }, { clockedSet: new Set() }) || {}); } catch (e) {}
+    }
+    const o = Object.keys(outs).map(Number).sort((a, b) => a - b);
+    return { outs: o, ins: [...reads].filter(n => !o.includes(n)).sort((a, b) => a - b) };
+  }
+  const FN = (() => {
+    const bits = (n, w) => n.toString(2).padStart(w, '0');
+    const sel = (n, w) => bits(n, w).split('');
+    return {
+      '7474': () => [{ c: 'Per flip-flop (↑ = rising edge, Q0 = previous state)', h: ['PRE', 'CLR', 'CLK', 'D', 'Q', 'Q̅'], r: [['L', 'H', 'X', 'X', 'H', 'L'], ['H', 'L', 'X', 'X', 'L', 'H'], ['L', 'L', 'X', 'X', 'H', 'H'], ['H', 'H', '↑', 'H', 'H', 'L'], ['H', 'H', '↑', 'L', 'L', 'H'], ['H', 'H', 'L', 'X', 'Q0', 'Q̅0']] }],
+      '7476': () => [{ c: 'Per flip-flop (↓ = falling edge, Q0 = previous state)', h: ['PRE', 'CLR', 'CLK', 'J', 'K', 'Q'], r: [['L', 'H', 'X', 'X', 'X', 'H'], ['H', 'L', 'X', 'X', 'X', 'L'], ['H', 'H', '↓', 'L', 'L', 'Q0'], ['H', 'H', '↓', 'H', 'L', 'H'], ['H', 'H', '↓', 'L', 'H', 'L'], ['H', 'H', '↓', 'H', 'H', 'Q̅0 (toggle)']] }],
+      '7483': () => [{ c: 'Σ4Σ3Σ2Σ1 = A + B + C0 (4-bit binary), C4 = carry out. Examples:', h: ['A4-A1', 'B4-B1', 'C0', 'Σ4-Σ1', 'C4'], r: [['0101', '0011', '0', '1000', '0'], ['0111', '0001', '1', '1001', '0'], ['1111', '0001', '0', '0000', '1'], ['1000', '1000', '1', '0001', '1']] }],
+      '7490': () => [{ c: 'Reset / set-to-9 (otherwise counts on CKA↓; wire QA to CKB for 0-9)', h: ['R01', 'R02', 'R91', 'R92', 'QD QC QB QA'], r: [['H', 'H', 'L', 'X', '0000'], ['H', 'H', 'X', 'L', '0000'], ['X', 'X', 'H', 'H', '1001']] }, { c: 'BCD count sequence', h: ['Count', 'QD', 'QC', 'QB', 'QA'], r: Array.from({ length: 10 }, (_, i) => [String(i), ...sel(i, 4)]) }],
+      '74121': () => [{ c: 'One-shot: pulse width ≈ 0.7 · Rext · Cext', h: ['A1', 'A2', 'B', 'Q', 'Q̅'], r: [['L', 'X', 'H', 'L', 'H'], ['X', 'L', 'H', 'L', 'H'], ['X', 'X', 'L', 'L', 'H'], ['H', 'H', 'X', 'L', 'H'], ['H', '↓', 'H', 'pulse', '~pulse'], ['↓', 'H', 'H', 'pulse', '~pulse'], ['↓', '↓', 'H', 'pulse', '~pulse'], ['L', 'X', '↑', 'pulse', '~pulse'], ['X', 'L', '↑', 'pulse', '~pulse']] }],
+      '74138': () => [{ c: 'Active-LOW outputs. Enabled when G1=H, G̅2A=L, G̅2B=L', h: ['G1', 'G̅2A', 'G̅2B', 'C', 'B', 'A', 'Low output'], r: [['L', 'X', 'X', 'X', 'X', 'X', 'none'], ['X', 'H', 'X', 'X', 'X', 'X', 'none'], ['X', 'X', 'H', 'X', 'X', 'X', 'none'], ...Array.from({ length: 8 }, (_, i) => ['H', 'L', 'L', ...sel(i, 3), 'Ȳ' + i])] }],
+      '74139': () => [{ c: 'Per decoder (active-LOW outputs, B = MSB)', h: ['G̅', 'B', 'A', 'Ȳ0', 'Ȳ1', 'Ȳ2', 'Ȳ3'], r: [['H', 'X', 'X', 'H', 'H', 'H', 'H'], ...Array.from({ length: 4 }, (_, i) => ['L', ...sel(i, 2), ...[0, 1, 2, 3].map(k => k === i ? 'L' : 'H')])] }],
+      '74148': () => [{ c: 'Priority encoder, all active-LOW (I7 = highest priority)', h: ['ĒI', 'Inputs', 'Ā2', 'Ā1', 'Ā0', 'G̅S', 'ĒO'], r: [['H', 'X', 'H', 'H', 'H', 'H', 'H'], ['L', 'all H', 'H', 'H', 'H', 'H', 'L'], ...[7, 6, 5, 4, 3, 2, 1, 0].map(n => ['L', n === 7 ? 'I7=L' : 'I' + n + '=L, higher H', ...sel(7 - n, 3).map(b => b === '1' ? 'H' : 'L'), 'L', 'H'])] }],
+      '74151': () => [{ c: '8-to-1 multiplexer', h: ['Ē', 'S2', 'S1', 'S0', 'Z', 'Z̅'], r: [['H', 'X', 'X', 'X', 'L', 'H'], ...Array.from({ length: 8 }, (_, i) => ['L', ...sel(i, 3), 'I' + i, '~I' + i])] }],
+      '74153': () => [{ c: 'Per 4-to-1 multiplexer (shared select B, A)', h: ['G̅', 'B', 'A', 'Y'], r: [['H', 'X', 'X', 'L'], ...Array.from({ length: 4 }, (_, i) => ['L', ...sel(i, 2), 'C' + i])] }],
+      '74161': () => [{ c: 'Synchronous counter. RCO = ENT · QA · QB · QC · QD (high at 15)', h: ['C̅LR', 'L̅OAD', 'ENP', 'ENT', 'CLK', 'Action'], r: [['L', 'X', 'X', 'X', 'X', 'Clear (async): 0000'], ['H', 'L', 'X', 'X', '↑', 'Load D C B A'], ['H', 'H', 'L', 'X', 'X', 'Hold'], ['H', 'H', 'X', 'L', 'X', 'Hold, RCO = L'], ['H', 'H', 'H', 'H', '↑', 'Count up 0→15→0']] }],
+      '74164': () => [{ c: 'Serial in, parallel out (data = A · B)', h: ['C̅LR', 'A', 'B', 'CLK', 'QA', 'QB-QH'], r: [['L', 'X', 'X', 'X', 'L', 'all L'], ['H', 'X', 'X', 'L', 'hold', 'hold'], ['H', 'H', 'H', '↑', 'H', 'shift'], ['H', 'L', 'X', '↑', 'L', 'shift'], ['H', 'X', 'L', '↑', 'L', 'shift']] }],
+      '74193': () => [{ c: 'Up/down counter. C̅O low at 15 (up), B̅O low at 0 (down), while the clock input is low', h: ['CLR', 'L̅OAD', 'UP', 'DN', 'Action'], r: [['H', 'X', 'X', 'X', 'Clear (async): 0000'], ['L', 'L', 'X', 'X', 'Load D C B A (async)'], ['L', 'H', '↑', 'H', 'Count up'], ['L', 'H', 'H', '↑', 'Count down']] }],
+      '4017': () => [{ c: 'Decade counter. CO high for Q0-Q4, low for Q5-Q9', h: ['RST', 'EN', 'CLK', 'Action'], r: [['H', 'X', 'X', 'Q0 = H, Q1-Q9 = L'], ['L', 'H', 'X', 'Inhibit (hold)'], ['L', 'L', '↑', 'Advance Q0→Q1→…→Q9→Q0'], ['L', 'L', '↓', 'No change']] }],
+      '4094': () => [{ c: 'Shift-and-store register', h: ['OE', 'STR', 'CLK', 'Action'], r: [['L', 'X', 'X', 'Outputs Hi-Z'], ['H', 'X', '↑', 'DATA shifts into register'], ['H', 'H', 'X', 'Q1-Q8 follow register'], ['H', 'L', 'X', 'Q1-Q8 hold last value']] }],
+      '7447': def => {
+        const out = { 13: 'a', 12: 'b', 11: 'c', 10: 'd', 9: 'e', 15: 'f', 14: 'g' }, rows = [];
+        for (let m = 0; m < 16; m++) {
+          const v = { 7: m & 1, 1: (m >> 1) & 1, 2: (m >> 2) & 1, 6: (m >> 3) & 1 };
+          const r = def.eval(n => (n in v ? v[n] : 1), { count: 0, lastStableClk: 0, seenClk: 0 }, { clockedSet: new Set() }) || {};
+          rows.push([String(v[6]), String(v[2]), String(v[1]), String(v[7]), Object.keys(out).filter(k => k in r && !r[k]).map(k => out[k]).sort().join('') || 'none']);
+        }
+        return [{ c: 'Segments lit (outputs active-LOW), with LT, BI, RBI = H. LT=L lights all, BI=L blanks', h: ['D', 'C', 'B', 'A', 'Lit'], r: rows }];
+      }
+    };
+  })();
+  function fnHtml(tabs) {
+    const e2 = t => String(t == null ? '' : t).replace(/[<>&"]/g, ''), th = 'padding:1px 7px;border:1px solid #475569;text-align:center;';
+    return tabs.map(x => `<div class="mono" style="font-size:11px;margin-top:10px;color:#cbd5e1;">${e2(x.c)}</div><div style="overflow-x:auto;"><table class="mono" data-cap="${e2(x.c)}" style="border-collapse:collapse;font-size:11px;margin-top:4px;"><tr>${x.h.map(c => `<th style="${th}">${e2(c)}</th>`).join('')}</tr>${x.r.map(r => `<tr>${r.map(c => `<td style="${th}">${e2(c)}</td>`).join('')}</tr>`).join('')}</table></div>`).join('');
+  }
+  function truthHtml(def, pr) {
+    if (FN[def.code]) { try { return fnHtml(FN[def.code](def)); } catch (e) { return ''; } }
+    if (def.category !== 'gate' || !pr.outs.length || !pr.ins.length || pr.ins.length > 9) return '';
+    const o = pr.outs[0], ins = pr.ins, n = ins.length;
+    const ev = m => { try { const r = def.eval(p => { const i = ins.indexOf(p); return i >= 0 && (m >> i) & 1 ? 1 : 0; }, { count: 0, lastStableClk: 0, seenClk: 0 }, { clockedSet: new Set() }) || {}; return r[o] ? 1 : 0; } catch (e) { return 0; } };
+    const deps = ins.filter((p, i) => { for (let m = 0; m < (1 << n); m++) if (ev(m) !== ev(m ^ (1 << i))) return true; return false; });
+    if (!deps.length || deps.length > 4) return '';
+    const L = 'ABCD', d = deps.length, th = 'padding:1px 8px;border:1px solid #475569;text-align:center;';
+    let h = `<div class="mono" style="font-size:11px;margin-top:10px;color:#cbd5e1;">Truth table (one gate: pins ${deps.join(', ')} → ${o})</div><table class="mono" data-cap="Truth table (one gate: pins ${deps.join(', ')} → ${o})" style="border-collapse:collapse;font-size:11px;margin-top:4px;"><tr>${deps.map((p, i) => `<th style="${th}">${L[i]}</th>`).join('')}<th style="${th}color:#22c55e;">Y</th></tr>`;
+    for (let r = 0; r < (1 << d); r++) {
+      let m = 0; deps.forEach((p, i) => { if ((r >> (d - 1 - i)) & 1) m |= 1 << ins.indexOf(p); });
+      h += `<tr>${deps.map((p, i) => `<td style="${th}">${(r >> (d - 1 - i)) & 1}</td>`).join('')}<td style="${th}color:#22c55e;font-weight:800;">${ev(m)}</td></tr>`;
+    }
+    return h + '</table>';
+  }
+  function pinLayoutHtml() {
+    const esc = t => String(t == null ? '' : t).replace(/[<>&]/g, '');
+    const sel = state.ics.find(i => i.id === window.__pinSel);
+    if (!sel) {
+      if (!state.ics.length) return '<div class="section-kicker">No ICs placed yet. Place an IC, then open this tab.</div>';
+      return '<div class="section-kicker">ICs on the board (tap one to see its pinout)</div>' + state.ics.map(ic => {
+        const d = IC_LIBRARY[ic.type];
+        return `<button type="button" class="btn pin-ic-row" data-icid="${ic.id}" style="display:block;width:100%;text-align:left;margin:4px 0;">${esc(icLabel(ic))} <span style="opacity:.7">- ${esc(d.name)} (BB${ic.board + 1}, row ${ic.row})</span></button>`;
+      }).join('');
+    }
+    const def = IC_LIBRARY[sel.type], half = def.pins / 2;
+    const isDip = def.pkg !== 'sip' && def.pins > 2 && def.pins % 2 === 0;
+    const pr = def.eval ? probePins(def) : { ins: [], outs: [] };
+    if (def.category === 'msi' && def.pinNames) for (let q = 1; q <= def.pins; q++) { const nm = String(def.pinNames[q] || ''); if (q !== def.vcc && q !== def.gnd && !pr.ins.includes(q) && !pr.outs.includes(q) && !/^(NC|REXT|CEXT|RC)$/.test(nm)) pr.ins.push(q); }
+    pr.ins.sort((m, n) => m - n);
+    const role = p => p === def.vcc ? ['VCC', '#ef4444'] : p === def.gnd ? ['GND', '#94a3b8'] : pr.outs.includes(p) ? ['OUT', '#22c55e'] : pr.ins.includes(p) ? ['IN', '#38bdf8'] : ['-', '#64748b'];
+    const cell = (p, right) => {
+      const [r, c] = role(p), nm = esc((def.pinNames && def.pinNames[p]) || '');
+      return `<div class="pin-cell" data-pin="${p}" title="Tap to flash this pin on the board" style="cursor:pointer;display:flex;${right ? 'flex-direction:row-reverse;' : ''}align-items:center;gap:6px;margin:2px 0;"><span class="mono" style="min-width:24px;text-align:center;border:1px solid ${c};color:${c};border-radius:4px;font-size:11px;">${p}</span><span class="mono" style="font-size:11px;color:#cbd5e1;">${nm} <span style="color:${c}">${r}</span> <span class="pin-lv mono" data-pin="${p}" style="font-weight:800;"></span></span></div>`;
+    };
+    let left = '', right = '';
+    if (isDip) { for (let p = 1; p <= half; p++) left += cell(p, false); for (let p = def.pins; p > half; p--) right += cell(p, true); }
+    else for (let p = 1; p <= def.pins; p++) left += cell(p, false);
+    const logic = def.customIc && def.spec ? esc(def.spec.lines).split('\n').join('<br>') : esc(def.desc || def.name);
+    const list = a => a.length ? a.join(', ') : (def.analog ? 'analog part (see pin names)' : '-');
+    return `<button type="button" class="btn pin-back">‹ All ICs</button> <button type="button" class="btn pin-export" style="float:right;" title="Save pinout and tables as an image">⬇ Save PNG</button>
+      <div style="margin:8px 0;font-weight:800;">${esc(icLabel(sel))} <span style="opacity:.7;font-weight:600;">- ${esc(def.name)}</span></div>
+      <div style="display:flex;gap:10px;justify-content:center;"><div>${left}</div>${isDip ? '<div style="border:1.5px solid #475569;border-radius:6px;min-width:24px;background:#1e293b;"></div>' : ''}<div>${right}</div></div>
+      <div class="mono pin-info" style="font-size:12px;margin-top:10px;line-height:1.6;"><b>Inputs:</b> ${list(pr.ins)}<br><b>Outputs:</b> ${list(pr.outs)}<br><b>Power:</b> VCC pin ${def.vcc}, GND pin ${def.gnd}<br><b>Logic:</b> ${logic}</div>${truthHtml(def, pr)}`;
+  }
+  window.__pinLayoutHtml = pinLayoutHtml;
+  function pinLevelsTick() {
+    const els = document.querySelectorAll('.pin-lv'); if (!els.length) return;
+    const rt = state.sim && state.sim.icRuntime && state.sim.icRuntime.get(window.__pinSel);
+    const map = { H: ['1', '#facc15'], L: ['0', '#94a3b8'], Z: ['Z', '#64748b'], SHORT: ['!', '#ef4444'] };
+    els.forEach(e => { const st = rt && rt.pinStates ? rt.pinStates[e.dataset.pin] : null, v = st ? (map[st] || ['?', '#64748b']) : ['', '']; e.textContent = v[0]; e.style.color = v[1]; });
+  }
+  setInterval(pinLevelsTick, 300);
+  function exportPinPng(box) {
+    const ic = state.ics.find(i => i.id === window.__pinSel); if (!ic) return;
+    const def = IC_LIBRARY[ic.type], title = icLabel(ic) + ' - ' + def.name;
+    const cells = [...box.querySelectorAll('.pin-cell')].map(c => { const sp = c.querySelectorAll('span'); return { p: c.dataset.pin, name: (sp[1].firstChild.textContent || '').trim(), role: sp[2].textContent, col: sp[2].style.color || '#000', right: c.style.flexDirection === 'row-reverse' }; });
+    if (!cells.length) return;
+    const L = cells.filter(c => !c.right), R = cells.filter(c => c.right), W = 760, S = 2;
+    const info = ((box.querySelector('.pin-info') || {}).innerText || '').split('\n').filter(Boolean);
+    const tabs = [...box.querySelectorAll('table[data-cap]')].map(t => ({ cap: t.dataset.cap, rows: [...t.rows].map(r => [...r.cells].map(c => c.textContent)) }));
+    const cv = document.createElement('canvas'); cv.width = W * S; cv.height = 4000 * S;
+    const x = cv.getContext('2d'); x.scale(S, S); x.fillStyle = '#fff'; x.fillRect(0, 0, W, 4000); x.textBaseline = 'middle';
+    const mono = (sz, b) => { x.font = (b ? 'bold ' : '') + sz + 'px ui-monospace,Menlo,Consolas,monospace'; };
+    let y = 28; x.fillStyle = '#0f172a'; mono(18, true); x.fillText(title, 20, y); y += 34;
+    const n = Math.max(L.length, R.length), cx = W / 2, bw = 110, top = y;
+    x.fillStyle = '#e2e8f0'; x.strokeStyle = '#334155'; x.lineWidth = 1.5; x.fillRect(cx - bw / 2, top - 8, bw, n * 24 + 8); x.strokeRect(cx - bw / 2, top - 8, bw, n * 24 + 8);
+    const pin = (c, i, right) => { const py = top + i * 24 + 8; x.strokeStyle = c.col; x.fillStyle = '#fff'; x.lineWidth = 1.5; const bx = right ? cx + bw / 2 + 4 : cx - bw / 2 - 4 - 28; x.fillRect(bx, py - 9, 28, 18); x.strokeRect(bx, py - 9, 28, 18); x.fillStyle = c.col; mono(12, true); x.textAlign = 'center'; x.fillText(c.p, bx + 14, py); mono(12, false); x.fillStyle = '#0f172a'; x.textAlign = right ? 'left' : 'right'; x.fillText(c.name + '  ' + c.role, right ? bx + 36 : bx - 8, py); };
+    L.forEach((c, i) => pin(c, i, false)); R.forEach((c, i) => pin(c, i, true));
+    x.textAlign = 'left'; y = top + n * 24 + 26; mono(12, false); x.fillStyle = '#0f172a';
+    info.forEach(line => { let cur = ''; line.split(' ').forEach(wd => { if (x.measureText(cur + ' ' + wd).width > W - 40 && cur) { x.fillText(cur, 20, y); y += 18; cur = wd; } else cur = cur ? cur + ' ' + wd : wd; }); if (cur) { x.fillText(cur, 20, y); y += 18; } });
+    tabs.forEach(t => {
+      y += 12; mono(12, true); x.fillStyle = '#0f172a'; x.fillText(t.cap.length > 95 ? t.cap.slice(0, 95) + '...' : t.cap, 20, y); y += 16; mono(12, false);
+      const cw = t.rows[0].map((_, ci) => Math.max(...t.rows.map(r => x.measureText(r[ci] || '').width)) + 16);
+      t.rows.forEach((r, ri) => { let px = 20; r.forEach((c, ci) => { x.fillStyle = ri ? '#fff' : '#e2e8f0'; x.fillRect(px, y, cw[ci], 20); x.strokeStyle = '#64748b'; x.lineWidth = 1; x.strokeRect(px, y, cw[ci], 20); x.fillStyle = '#0f172a'; x.textAlign = 'center'; x.fillText(c, px + cw[ci] / 2, y + 10); px += cw[ci]; }); x.textAlign = 'left'; y += 20; });
+      y += 6;
+    });
+    y += 14; const out = document.createElement('canvas'); out.width = W * S; out.height = Math.ceil(y * S);
+    out.getContext('2d').drawImage(cv, 0, 0, W * S, out.height, 0, 0, W * S, out.height);
+    out.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'pinout_' + title.split(' - ')[0].replace(/[^\w]+/g, '_') + '.png'; document.body.appendChild(a); a.click(); a.remove(); showToast('Pinout image saved', 'ok'); }, 'image/png');
+  }
+  document.addEventListener('click', e => { const b = e.target && e.target.closest && e.target.closest('.pin-export'); if (b) { try { exportPinPng(b.parentElement); } catch (x) { showToast('Could not save image'); } } });
+  document.addEventListener('click', e => {
+    const c = e.target && e.target.closest && e.target.closest('.pin-cell'); if (!c || !window.__pinSel) return;
+    const ic = state.ics.find(i => i.id === window.__pinSel); if (!ic) return;
+    const def = IC_LIBRARY[ic.type], p = +c.dataset.pin, half = def.pins / 2;
+    const box = document.getElementById('dip_' + ic.id);
+    if (!box || def.pkg === 'sip') { showToast(ic.hidden ? 'IC is hidden: tap Show in Hidden first' : 'Pin ' + p + ' is on the SIP package', ''); return; }
+    const legs = box.querySelectorAll('.dip-leg'), leg = legs[p <= half ? 2 * (p - 1) : 2 * (def.pins - p) + 1];
+    if (!leg) return;
+    if (!leg.dataset.orig) leg.dataset.orig = leg.style.cssText;
+    clearTimeout(leg._t);
+    leg.style.cssText = leg.dataset.orig + ';background:#f43f5e!important;box-shadow:0 0 0 3px #f43f5e,0 0 12px 4px #fb7185;z-index:9;';
+    leg._t = setTimeout(() => { leg.style.cssText = leg.dataset.orig; }, 2000);
+    showToast('Pin ' + p + (def.pinNames && def.pinNames[p] ? ' (' + def.pinNames[p] + ')' : '') + ' of ' + icLabel(ic), 'ok');
+  });
+  document.addEventListener('click', e => {
+    const t = e.target; if (!t || !t.closest) return;
+    const row = t.closest('.pin-ic-row'), back = t.closest('.pin-back');
+    if (row) { window.__pinSel = row.dataset.icid; populateIcTrays(); }
+    else if (back) { window.__pinSel = null; populateIcTrays(); }
+  });
+
   function renderWiresCore() {
     elWireSvg.classList.toggle('xray', state.xrayWires);
     const ns = 'http://www.w3.org/2000/svg';
     elWireSvg.innerHTML = '';
 
     const sim = state.sim;
+    const pinTags = state.wires.some(w => w.hidden) ? pinTagMap() : null;
     state.wires.forEach((w, idx) => {
       const n1 = nodeRegistry.get(w.from);
       const n2 = nodeRegistry.get(w.to);
       if (!n1 || !n2) return;
+      if (w.hidden && state.revealWireId !== w.id) {
+        [[n1, w.from], [n2, w.to]].forEach(([nd, id]) => {
+          const label = (pinTags && pinTags.get(getStripId(id))) || nd.shortLabel || nd.label || id;
+          const dot = document.createElementNS(ns, 'circle');
+          dot.setAttribute('cx', nd.x); dot.setAttribute('cy', nd.y); dot.setAttribute('r', '2.6'); dot.setAttribute('fill', '#fde68a'); dot.setAttribute('pointer-events', 'none');
+          const tx = document.createElementNS(ns, 'text');
+          tx.setAttribute('x', nd.x + 4); tx.setAttribute('y', nd.y - 4);
+          tx.setAttribute('style', 'font:800 8.5px ui-monospace,monospace;fill:#fde68a;stroke:#0b1220;stroke-width:2.6px;paint-order:stroke;pointer-events:none;');
+          tx.textContent = label;
+          elWireSvg.appendChild(dot); elWireSvg.appendChild(tx);
+        });
+        if (w.hname) {
+          const lv = wireLevel(w), nt = document.createElementNS(ns, 'text');
+          nt.setAttribute('x', (n1.x + n2.x) / 2); nt.setAttribute('y', (n1.y + n2.y) / 2); nt.setAttribute('text-anchor', 'middle');
+          nt.setAttribute('style', 'font:800 10px ui-monospace,monospace;fill:#7dd3fc;stroke:#0b1220;stroke-width:3px;paint-order:stroke;pointer-events:none;');
+          nt.textContent = w.hname + (lv ? '=' + lv : '');
+          elWireSvg.appendChild(nt);
+        }
+        return;
+      }
 
       const root = sim.dsu ? sim.dsu.find(getStripId(w.from)) : null;
       const isShort = !w.kind && state.powerOn && root && sim.shortNets.has(root);
@@ -5725,7 +6087,7 @@
       const d = bezierPathD(getWireBezierPoints(n1, n2, idx));
 
       const g = document.createElementNS(ns, 'g');
-      g.setAttribute('class', `wire-group ${state.selectedWireId === w.id ? 'selected' : ''} ${isShort ? 'shorted' : ''} ${isProbed ? 'net-hl' : ''}`);
+      g.setAttribute('class', `wire-group ${w.locked ? 'locked' : ''} ${state.selectedWireId === w.id ? 'selected' : ''} ${isShort ? 'shorted' : ''} ${isProbed ? 'net-hl' : ''}`);
 
       const shadow = document.createElementNS(ns, 'path');
       shadow.setAttribute('class', 'wire-shadow');
@@ -8225,6 +8587,7 @@
   function removeWire(wireId) {
     const idx = state.wires.findIndex(w => w.id === wireId);
     if (idx === -1) return;
+    if (state.wires[idx].locked) { showToast('Wire is locked - press and hold it in Pan mode to unlock', 'err'); return; }
     pushUndo();
     state.wires.splice(idx, 1);
     if (state.selectedWireId === wireId) state.selectedWireId = null;
@@ -8761,6 +9124,7 @@
   function handleBoardTap(clientX, clientY, isTouch) {
     const pt = clientToStage(clientX, clientY);
     const { x: sx, y: sy } = pt;
+    if (window.__tapHook && window.__tapHook(sx, sy, isTouch)) return;
 
     if (DMM.pick) {
       const nn = findNearestNode(sx, sy, isTouch);
@@ -8965,8 +9329,8 @@
     const payload = {
       format: 'virtual-trainer-board-v2',
       boards: bbRots.map((r, i) => ({ rot: r, ...(bbPos[i] ? { x: bbPos[i].x, y: bbPos[i].y } : {}) })),
-      ics: state.ics.map(ic => ({ type: ic.type, board: ic.board, row: ic.row, side: ic.side })),
-      wires: state.wires.map(w => ({ from: w.from, to: w.to, color: w.color, ...(w.kind ? { kind: w.kind, val: w.val, act: w.act } : {}) })),
+      ics: state.ics.map(ic => ({ type: ic.type, board: ic.board, row: ic.row, side: ic.side, ...(ic.hidden ? { hidden: true, hname: ic.hname } : {}) })),
+      wires: state.wires.map(w => ({ from: w.from, to: w.to, color: w.color, ...(w.kind ? { kind: w.kind, val: w.val, act: w.act } : {}), ...(w.locked ? { locked: true } : {}), ...(w.hidden ? { hidden: true } : {}), ...(w.hname ? { hname: w.hname } : {}) })),
       switches: state.switches.map(s => ({ id: s.id, value: s.value, pulseMode: s.pulseMode })),
       labels: labels.map(l => ({ kind: l.kind, idx: l.kind === 'ic' ? state.ics.findIndex(i => i.id === l.tid) : state.wires.findIndex(w => w.id === l.tid), text: l.text, dx: Math.round(l.dx), dy: Math.round(l.dy) })).filter(l => l.idx >= 0)
     };
@@ -8994,12 +9358,13 @@
         board: Math.max(0, Math.min(BB_COUNT - 1, Number(item.board) || 0)),
         row: Math.max(1, Math.min(BB_ROWS, Number(item.row) || 1)),
         side: IC_LIBRARY[resolvedType].pkg === 'sip' ? (item.side === 'R' ? 'R' : 'L') : undefined,
+        ...(item.hidden ? { hidden: true, hname: String(item.hname || '').slice(0, 24) } : {}),
         count: 0, lastStableClk: 0, seenClk: 0
       };
     });
     state.wires = data.wires
       .filter(w => nodeRegistry.has(w.from) && nodeRegistry.has(w.to))
-      .map(w => ({ id: genId('w'), from: w.from, to: w.to, color: w.color || '#facc15', ...(w.kind && PARTS[w.kind] ? { kind: w.kind, val: w.val, act: w.act || w.val } : {}) }));
+      .map(w => ({ id: genId('w'), from: w.from, to: w.to, color: w.color || '#facc15', ...(w.kind && PARTS[w.kind] ? { kind: w.kind, val: w.val, act: w.act || w.val } : {}), ...(w.locked ? { locked: true } : {}), ...(w.hidden ? { hidden: true } : {}), ...(w.hname ? { hname: String(w.hname).slice(0, 24) } : {}) }));
     labels = (Array.isArray(data.labels) ? data.labels : []).map(x => {
       const t = x.kind === 'ic' ? state.ics[x.idx] : state.wires[x.idx];
       return (t && x.text) ? { id: genId('l'), kind: x.kind === 'ic' ? 'ic' : 'part', tid: t.id, text: String(x.text).slice(0, 24), dx: +x.dx || 0, dy: +x.dy || 0 } : null;
@@ -9054,11 +9419,12 @@
     if (!state.wires.length) { showToast('No wires to clear'); return; }
     openConfirm('Clear All Wires?', `Remove all ${state.wires.length} jumper wires? Your placed ICs will stay on the breadboards.`, () => {
       pushUndo();
-      state.wires = [];
+      const keep = state.wires.filter(w => w.locked);
+      state.wires = keep;
       state.selectedWireId = null;
       clearWireStart();
       runSimulation();
-      showToast('All wires cleared');
+      showToast(keep.length ? `Wires cleared (${keep.length} locked wire(s) kept)` : 'All wires cleared');
     });
   }
 
@@ -9708,6 +10074,133 @@
     populateIcTrays();
     populateWireSwatches();
     buildPartsPanel();
+    (function buildInstrumentRibbon() {
+      const osc = document.getElementById('oscFab'), sfg = document.getElementById('sfgFab'), psu = document.getElementById('psuFab');
+      if (!osc || !sfg || !psu) return;
+      const ribbon = document.createElement('div'); ribbon.id = 'instRibbon'; ribbon.setAttribute('data-interactive', '1');
+      const hide = document.createElement('button'); hide.type = 'button'; hide.className = 'ribbon-tab'; hide.textContent = '>'; hide.title = 'Hide instruments'; hide.setAttribute('aria-label', 'Hide instrument ribbon');
+      const show = document.createElement('button'); show.type = 'button'; show.id = 'ribbonShow'; show.className = 'ribbon-tab'; show.textContent = '<'; show.title = 'Show instruments'; show.setAttribute('aria-label', 'Show instrument ribbon'); show.setAttribute('data-interactive', '1');
+      osc.parentNode.insertBefore(ribbon, osc); osc.parentNode.insertBefore(show, ribbon);
+      ribbon.append(osc, sfg, psu, hide);
+      const set = (hidden) => { ribbon.classList.toggle('hidden', hidden); show.classList.toggle('visible', hidden); try { localStorage.setItem('trainerRibbonHidden', hidden ? '1' : '0'); } catch (e) {} };
+      hide.addEventListener('click', () => set(true));
+      show.addEventListener('click', () => set(false));
+      let h = false; try { h = localStorage.getItem('trainerRibbonHidden') === '1'; } catch (e) {}
+      set(h);
+    })();
+    (function buildWireLockAndHide() {
+      state.revealIcId = null;
+      let lockArmed = false, hideArmed = false;
+      const $ = id => document.getElementById(id);
+      function askName(title, def, cb) {
+        let m = $('nameModal');
+        if (!m) {
+          m = document.createElement('div'); m.className = 'modal-backdrop'; m.id = 'nameModal'; m.setAttribute('data-interactive', '1');
+          m.innerHTML = '<div class="modal-card"><h3 id="nameTitle"></h3><input id="nameInput" maxlength="24" autocomplete="off" spellcheck="false" style="width:100%;box-sizing:border-box;background:#0f172a;color:#e2e8f0;border:1px solid #334155;border-radius:6px;padding:8px;font:600 14px ui-monospace,monospace;" /><div style="display:flex;gap:8px;margin-top:10px;justify-content:flex-end;"><button type="button" class="btn" id="nameCancel">Cancel</button><button type="button" class="btn" id="nameOk">OK</button></div></div>';
+          document.body.appendChild(m);
+        }
+        const inp = $('nameInput'), close = () => m.classList.remove('open');
+        $('nameTitle').textContent = title; inp.value = def || ''; m.classList.add('open');
+        setTimeout(() => { inp.focus(); inp.select(); }, 60);
+        $('nameOk').onclick = () => { const v = inp.value.trim(); close(); if (v) cb(v.slice(0, 24)); else showToast('Cancelled'); };
+        $('nameCancel').onclick = () => { close(); showToast('Cancelled'); };
+        inp.onkeydown = e => { if (e.key === 'Enter') $('nameOk').onclick(); };
+      }
+      const hiddenIcs = () => state.ics.filter(ic => ic.hidden);
+      let hiddenTab = 'ics';
+      function updateUi() {
+        const nI = hiddenIcs().length, hw = () => state.wires.filter(w => w.hidden), nW = hw().length, tab = $('btnHiddenTab'), box = $('hiddenList');
+        if (!tab || !box) return;
+        tab.textContent = '👁 Hidden (' + (nI + nW) + ')';
+        $('btnHideMode').classList.toggle('active', hideArmed);
+        $('btnLockMode').classList.toggle('active', lockArmed);
+        box.innerHTML = '';
+        if (box.style.display === 'none') return;
+        const bar = document.createElement('div'); bar.style.cssText = 'display:flex;gap:6px;margin-bottom:6px;';
+        [['ics', 'ICs (' + nI + ')'], ['wires', 'Wires (' + nW + ')']].forEach(([k, t]) => {
+          const b = document.createElement('button'); b.type = 'button'; b.className = 'btn' + (hiddenTab === k ? ' active' : ''); b.textContent = t;
+          b.onclick = () => { hiddenTab = k; updateUi(); }; bar.appendChild(b);
+        });
+        const bulk = document.createElement('button'); bulk.type = 'button'; bulk.className = 'btn'; bulk.textContent = 'Hide all'; bulk.style.marginLeft = 'auto';
+        const bulk2 = document.createElement('button'); bulk2.type = 'button'; bulk2.className = 'btn'; bulk2.textContent = 'Show all';
+        const pool = hiddenTab === 'ics' ? state.ics : state.wires;
+        bulk.onclick = () => { const v = pool.filter(x => !x.hidden); if (!v.length) { showToast('Everything is already hidden'); return; } pushUndo(); v.forEach(x => { x.hidden = true; if (x.id === state.selectedIcId) state.selectedIcId = null; if (x.id === state.selectedWireId) state.selectedWireId = null; }); hiddenTab === 'ics' ? renderIcs() : renderWires(); showToast(v.length + (hiddenTab === 'ics' ? ' ICs' : ' wires') + ' hidden', 'ok'); };
+        bulk2.onclick = () => { const v = pool.filter(x => x.hidden); if (!v.length) { showToast('Nothing is hidden'); return; } pushUndo(); v.forEach(x => { x.hidden = false; }); hiddenTab === 'ics' ? renderIcs() : renderWires(); showToast(v.length + ' shown again', 'ok'); };
+        bar.append(bulk, bulk2);
+        box.appendChild(bar);
+        const list = hiddenTab === 'ics' ? hiddenIcs() : hw();
+        if (!list.length) { const e = document.createElement('div'); e.textContent = hiddenTab === 'ics' ? 'No invisible ICs. Tap Hide, then tap an IC.' : 'No invisible wires. Tap Hide, then tap a wire.'; box.appendChild(e); return; }
+        list.forEach(item => {
+          const row = document.createElement('div'); row.style.cssText = 'display:flex;align-items:center;gap:6px;margin:3px 0;';
+          const nm = document.createElement('span'); nm.className = 'mono'; nm.style.cssText = 'flex:1;font-size:11px;';
+          const b1 = document.createElement('button'); b1.type = 'button'; b1.className = 'btn';
+          const b2 = document.createElement('button'); b2.type = 'button'; b2.className = 'btn'; b2.textContent = 'Show'; let b3 = null;
+          if (hiddenTab === 'ics') {
+            nm.textContent = icLabel(item) + '  (' + IC_LIBRARY[item.type].code + ')'; b1.textContent = 'Rename';
+            b1.onclick = () => askName('New name', item.hname || '', v => { pushUndo(); item.hname = v; renderIcs(); });
+            b2.onclick = () => { pushUndo(); item.hidden = false; renderIcs(); showToast('Component visible again'); };
+          } else {
+            nm.textContent = (item.hname ? item.hname + ': ' : '') + wireEndLabel(item.from) + '  ↔  ' + wireEndLabel(item.to) + (wireLevel(item) ? '  [' + wireLevel(item) + ']' : ''); b1.textContent = 'Peek';
+            b3 = document.createElement('button'); b3.type = 'button'; b3.className = 'btn'; b3.textContent = 'Name';
+            b3.onclick = () => askName('Name this wire (e.g. carry, clk)', item.hname || '', v => { pushUndo(); item.hname = v; renderWires(); showToast('Wire named ' + v, 'ok'); });
+            b1.onclick = () => { state.revealWireId = item.id; renderWires(); setTimeout(() => { if (state.revealWireId === item.id) { state.revealWireId = null; renderWires(); } }, 2500); };
+            b2.onclick = () => { pushUndo(); item.hidden = false; renderWires(); showToast('Wire visible again'); };
+          }
+          row.append(nm); if (b3) row.append(b3); row.append(b1, b2); box.appendChild(row);
+        });
+      }
+      window.__hiddenUi = updateUi;
+      $('btnHiddenTab').addEventListener('click', () => { const b = $('hiddenList'); b.style.display = b.style.display === 'none' ? 'block' : 'none'; updateUi(); });
+      $('btnLockMode').addEventListener('click', () => {
+        lockArmed = !lockArmed; hideArmed = false;
+        if (lockArmed) showToast('Lock mode: tap a wire to lock or unlock it. Tap Lock wire again to finish.');
+        updateUi();
+      });
+      $('btnHideMode').addEventListener('click', () => {
+        hideArmed = !hideArmed; lockArmed = false;
+        if (hideArmed) showToast('Hide mode: tap a wire or an IC to make it invisible');
+        updateUi();
+      });
+      // Runs first in every board tap. While Lock or Hide mode is on it fully handles the tap, so nothing else (like Delete) can act on it.
+      window.__tapHook = function (sx, sy, isTouch) {
+        if (lockArmed) {
+          const w = findWireAt(sx, sy, isTouch);
+          if (!w) { showToast('Tap a wire to lock or unlock it'); return true; }
+          pushUndo(); w.locked = !w.locked; state.selectedWireId = null;
+          renderWires(); showToast(w.locked ? 'Wire locked' : 'Wire unlocked', 'ok');
+          return true;
+        }
+        if (hideArmed) {
+          const hw = findWireAt(sx, sy, isTouch);
+          if (hw) {
+            pushUndo(); hw.hidden = true; state.selectedWireId = null; renderWires();
+            showToast('Wire hidden (Controls > Hidden > Wires). Tap Hide again to stop.', 'ok');
+            return true;
+          }
+          const ic = findIcAt(sx, sy, isTouch);
+          if (!ic) { showToast('Tap an IC or a wire to hide it'); return true; }
+          hideArmed = false; updateUi();
+          askName('Name this component', ic.hname || IC_LIBRARY[ic.type].code, nm => {
+            pushUndo(); ic.hidden = true; ic.hname = nm;
+            if (state.selectedIcId === ic.id) state.selectedIcId = null;
+            renderIcs(); showToast(nm + ' is now invisible (Controls > Hidden)', 'ok');
+          });
+          return true;
+        }
+        if (state.tool === 'pan') { const ic = findIcAt(sx, sy, isTouch); if (ic && ic.hidden) return true; }
+        return false;
+      };
+      // Press on an invisible IC's outline: show it only while the finger is down.
+      elViewport.addEventListener('pointerdown', e => {
+        try {
+          if (e.target.closest('[data-interactive="1"]') || e.target.closest('.mini-controls') || e.target.closest('.canvas-hud-top')) return;
+          const p = clientToStage(e.clientX, e.clientY), ic = findIcAt(p.x, p.y, e.pointerType !== 'mouse');
+          if (ic && ic.hidden) { state.revealIcId = ic.id; renderIcs(); }
+        } catch (x) {}
+      });
+      ['pointerup', 'pointercancel'].forEach(ev => window.addEventListener(ev, () => { if (state.revealIcId) { state.revealIcId = null; renderIcs(); } }));
+      updateUi();
+    })();
     buildOscilloscopePanel();
     buildSfgPanel();
     buildPsuPanel();
