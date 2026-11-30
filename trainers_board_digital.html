@@ -1,10 +1,12 @@
 <!DOCTYPE html>
+<!-- Trainer Board Lab. Created by Abhijit Karmakar, EEE, BRACU. -->
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <meta name="theme-color" content="#141820" />
-<title>Virtual Electronics &amp; DLD Lab — MCP M21-7000A + Curated OrCAD SPICE Suite</title>
+<title>Trainer Board Lab — Abhijit Karmakar, EEE, BRACU</title>
+<meta name="author" content="Abhijit Karmakar, EEE, BRACU">
 <style>
   :root {
     --bg-app: #0d1016;
@@ -968,7 +970,7 @@
   .pin-st.Z { background: rgba(245,158,11,0.18); color: #fbbf24; border: 1px solid rgba(245,158,11,0.4); }
   .pin-st.SHORT { background: rgba(239,68,68,0.28); color: #fecaca; border: 1px solid #ef4444; }
 
-  /* ==================== MCP M21-7000A TRAINER BOARD CHASSIS ==================== */
+  /* ==================== TRAINER BOARD CHASSIS ==================== */
   .trainer-board {
     position: relative;
     width: 1380px;
@@ -1014,7 +1016,7 @@
     border-bottom: 1px solid rgba(255,255,255,0.12);
     background: rgba(0,0,0,0.2);
   }
-  .mcp-logo {
+  .credit-logo {
     background: linear-gradient(180deg, #1d4ed8, #1e3a8a);
     color: #fff;
     padding: 3px 10px;
@@ -1023,8 +1025,8 @@
     line-height: 1;
     text-align: center;
   }
-  .mcp-logo-main { font-weight: 900; font-size: 15px; font-style: italic; letter-spacing: 1px; }
-  .mcp-logo-sub { font-size: 7.5px; opacity: 0.9; }
+  .credit-logo-main { font-weight: 900; font-size: 15px; font-style: italic; letter-spacing: 1px; }
+  .credit-logo-sub { font-size: 7.5px; opacity: 0.9; }
   .trainer-title { font-weight: 800; font-size: 18px; letter-spacing: 1.5px; color: #f1f5f9; }
   .trainer-model { position: absolute; right: 26px; top: 12px; font-weight: 800; font-size: 16px; color: #e2e8f0; }
 
@@ -1616,7 +1618,7 @@
   .dmm-red{outline:2px solid #ef4444!important;outline-offset:2px;box-shadow:0 0 9px #ef4444!important}
   .dmm-black{outline:2px solid #f8fafc!important;outline-offset:4px;box-shadow:0 0 9px #000!important}
 
-  /* ==================== GW INSTEK GDS-1102B OSCILLOSCOPE ==================== */
+  /* ==================== OS OSCILLOSCOPE ==================== */
   .osc-fab {
     position: absolute;
     right: 10px;
@@ -1805,7 +1807,7 @@
   .osc-gnd { outline: 2px dashed #cbd5e1 !important; outline-offset: 2px; box-shadow: 0 0 8px #94a3b8 !important; }
   .osc-ext { outline: 2.5px solid #f472b6 !important; outline-offset: 3px; box-shadow: 0 0 10px #f472b6 !important; }
 
-  /* ==================== GW INSTEK SFG-1013 FUNCTION GENERATOR ==================== */
+  /* ==================== FG FUNCTION GENERATOR ==================== */
   .sfg-fab {
     position: absolute;
     right: 118px;
@@ -2008,7 +2010,7 @@
   .sfg-ttl  { outline: 2.5px solid #22c55e !important; outline-offset: 3px; box-shadow: 0 0 10px #22c55e !important; }
   .sfg-gnd  { outline: 2px dashed #fde047 !important; outline-offset: 2px; box-shadow: 0 0 8px #eab308 !important; }
 
-  /* ==================== GW INSTEK GPS-4303 QUAD LINEAR POWER SUPPLY ==================== */
+  /* ==================== DC QUAD LINEAR POWER SUPPLY ==================== */
   .psu-fab {
     position: absolute;
     right: 222px;
@@ -2417,8 +2419,8 @@
   <!-- ==================== COMPACT / ADAPTIVE TOP BAR ==================== -->
   <header class="topbar">
     <div class="brand-chip">
-      <span class="brand-badge">DLD</span>
-      <span class="brand-name">MCP M21-7000A</span>
+      <span class="brand-badge">TB</span>
+      <span class="brand-name">Trainer Board · Abhijit Karmakar · EEE · BRACU</span>
     </div>
 
     <!-- Master Power & Short Indicator -->
@@ -2480,7 +2482,7 @@
       </div>
 
       <div class="panel-header">
-        <span>Component Library (56 ICs + OrCAD)</span>
+        <span>Component Library (56 ICs + SPICE)</span>
       </div>
       <div class="panel-body" id="desktopIcTray"></div>
     </aside>
@@ -2501,12 +2503,12 @@
 
           <!-- Top Silkscreen Header -->
           <div class="trainer-header">
-            <div class="mcp-logo">
-              <div class="mcp-logo-main">MCP</div>
-              <div class="mcp-logo-sub">lab electronics</div>
+            <div class="credit-logo">
+              <div class="credit-logo-main">ABHIJIT KARMAKAR</div>
+              <div class="credit-logo-sub">EEE · BRACU</div>
             </div>
-            <div class="trainer-title">ANALOG &amp; DIGITAL TRAINING SYSTEM</div>
-            <div class="trainer-model mono">M21-7000A</div>
+            <div class="trainer-title">TRAINER BOARD</div>
+            
           </div>
 
           <!-- 1. LEFT PANEL: POWER & DC SOURCES -->
@@ -2633,16 +2635,15 @@
           </div>
         </div>
       </div>
-      <!-- GW INSTEK GDS-1102B OSCILLOSCOPE LAUNCHER & BENCHTOP PANEL -->
-      <button class="osc-fab" id="oscFab" data-interactive="1" title="Open GW Instek GDS-1102B Oscilloscope">
-        <span>📈</span><span class="mono">DSO 1102B</span>
+      <!-- OS OSCILLOSCOPE LAUNCHER & BENCHTOP PANEL -->
+      <button class="osc-fab" id="oscFab" data-interactive="1" title="Open OS">
+        <span>📈</span><span class="mono">OS</span>
       </button>
 
-      <section class="osc-panel" id="oscPanel" data-interactive="1" aria-label="GW Instek GDS-1102B Oscilloscope">
+      <section class="osc-panel" id="oscPanel" data-interactive="1" aria-label="OS">
         <header class="osc-hdr">
           <div class="osc-brand">
-            <span class="osc-brand-tag">GW INSTEK</span>
-            <span class="mono">GDS-1102B</span>
+            <span class="osc-brand-tag">OS</span>
             <span style="font-size:10px;color:#94a3b8;font-weight:600;">100MHz • 1GSa/s</span>
           </div>
           <div class="osc-hdr-actions">
@@ -2650,7 +2651,7 @@
             <button class="osc-btn" id="oscSingleBtn">SINGLE</button>
             <button class="osc-btn" id="oscAutosetBtn">AUTOSET</button>
             <button class="osc-btn" id="oscDefaultBtn">DEFAULT</button>
-            <button class="osc-btn" id="oscCloseBtn" title="Minimize Oscilloscope">✕</button>
+            <button class="osc-btn" id="oscCloseBtn" title="Minimize OS">✕</button>
           </div>
         </header>
 
@@ -2785,22 +2786,21 @@
           </div>
         </div>
       </section>
-      <!-- GW INSTEK SFG-1013 DDS FUNCTION GENERATOR LAUNCHER & BENCHTOP PANEL -->
-      <button class="sfg-fab" id="sfgFab" data-interactive="1" title="Open GW Instek SFG-1013 Function Generator">
+      <!-- FG DDS FUNCTION GENERATOR LAUNCHER & BENCHTOP PANEL -->
+      <button class="sfg-fab" id="sfgFab" data-interactive="1" title="Open FG">
         <span class="sfg-fab-dot" id="sfgFabDot"></span>
-        <span class="mono">SFG-1013</span>
+        <span class="mono">FG</span>
       </button>
 
-      <section class="sfg-panel" id="sfgPanel" data-interactive="1" aria-label="GW Instek SFG-1013 Function Generator">
+      <section class="sfg-panel" id="sfgPanel" data-interactive="1" aria-label="FG">
         <header class="sfg-hdr">
           <div class="osc-brand">
-            <span class="osc-brand-tag">GW INSTEK</span>
-            <span class="mono">SFG-1013</span>
+            <span class="osc-brand-tag">FG</span>
             <span style="font-size:10px;color:#94a3b8;font-weight:600;">3MHz DDS Generator</span>
           </div>
           <div class="osc-hdr-actions">
             <button class="osc-btn" id="sfgDispBtn" title="Toggle Frequency / Amplitude LED Display">FREQ / AMPL</button>
-            <button class="osc-btn" id="sfgCloseBtn" title="Minimize Function Generator">✕</button>
+            <button class="osc-btn" id="sfgCloseBtn" title="Minimize FG">✕</button>
           </div>
         </header>
 
@@ -2911,27 +2911,26 @@
               <button class="osc-btn" id="sfgPickMain" title="Attach 50Ω Main Waveform Output">● 50Ω OUT</button>
               <button class="osc-btn" id="sfgPickTtl" title="Attach TTL Clock Output (0–5V)">● TTL OUT</button>
               <button class="osc-btn" id="sfgPickGnd" title="Attach Reference GND Clip (optional)">⏚ GND</button>
-              <button class="osc-btn" id="sfgDetachBtn" title="Detach all SFG leads">Detach</button>
+              <button class="osc-btn" id="sfgDetachBtn" title="Detach all FG leads">Detach</button>
             </div>
           </div>
         </div>
       </section>
-      <!-- GW INSTEK GPS-4303 QUAD LINEAR DC POWER SUPPLY LAUNCHER & BENCHTOP PANEL -->
-      <button class="psu-fab" id="psuFab" data-interactive="1" title="Open GW Instek GPS-4303 4-Channel Power Supply">
+      <!-- DC QUAD LINEAR DC POWER SUPPLY LAUNCHER & BENCHTOP PANEL -->
+      <button class="psu-fab" id="psuFab" data-interactive="1" title="Open DC">
         <span class="psu-fab-dot" id="psuFabDot"></span>
-        <span class="mono">GPS-4303</span>
+        <span class="mono">DC</span>
       </button>
 
-      <section class="psu-panel" id="psuPanel" data-interactive="1" aria-label="GW Instek GPS-4303 DC Power Supply">
+      <section class="psu-panel" id="psuPanel" data-interactive="1" aria-label="DC">
         <header class="psu-hdr">
           <div class="osc-brand">
-            <span class="osc-brand-tag">GW INSTEK</span>
-            <span class="mono">GPS-4303</span>
+            <span class="osc-brand-tag">DC</span>
             <span style="font-size:10px;color:#94a3b8;font-weight:600;">4-Ch Linear • 200W</span>
           </div>
           <div class="osc-hdr-actions">
             <button class="psu-out-btn" id="psuOutBtn">OUTPUT: OFF</button>
-            <button class="osc-btn" id="psuCloseBtn" title="Minimize Power Supply">✕</button>
+            <button class="osc-btn" id="psuCloseBtn" title="Minimize DC">✕</button>
           </div>
         </header>
 
@@ -3113,7 +3112,7 @@
 <section class="bottom-sheet" id="sheetIcs" aria-label="IC Library">
   <div class="sheet-handle-bar">
     <div class="sheet-drag-pill"></div>
-    <span class="sheet-title">Component Library (56 Curated + OrCAD Search)</span>
+    <span class="sheet-title">Component Library (56 Curated + SPICE Search)</span>
     <button class="sheet-close-btn" data-close-sheet>✕</button>
   </div>
   <div class="sheet-body" id="mobileIcTray"></div>
@@ -3212,7 +3211,7 @@
       <b>EEcircuit.com</b> in a new tab. It is an independent third-party website (free, runs ngspice in your browser) and is not part of this lab app.
     </div>
     <ol style="margin:0 0 10px 18px;padding:0;font-size:12px;line-height:1.55;color:#cbd5e1;">
-      <li>Your netlist is <b>saved</b> as <span class="mono">dld-lab-netlist.cir</span> and <b>copied</b> to the clipboard.</li>
+      <li>Your netlist is <b>saved</b> as <span class="mono">trainer-lab-netlist.cir</span> and <b>copied</b> to the clipboard.</li>
       <li>EEcircuit opens in a new tab. Click its editor, select all, and <b>paste</b> (Ctrl/⌘ + V).</li>
       <li>Press <b>Run</b>, then compare with the app values below.</li>
     </ol>
@@ -3242,6 +3241,7 @@
 <div class="modal-backdrop" id="helpModal">
   <div class="modal-card">
     <h3>Quick Touch &amp; Lab Guide</h3>
+    <p style="margin:0 0 8px;color:#94a3b8;font-size:11.5px;">Created by Abhijit Karmakar · EEE · BRACU</p>
     <ul style="margin:0;padding-left:18px;color:#cbd5e1;font-size:12.5px;line-height:1.55;">
       <li><b>Pinch &amp; Pan Anywhere:</b> Use 2 fingers to pinch-zoom or pan in any mode. Dragging with 1 finger also pans smoothly without accidental taps!</li>
       <li><b>Two-Step Tap-to-Wire:</b> In <b>Wire</b> mode, tap the start hole/socket (it pulses yellow), zoom or jump to any breadboard/panel, then tap the target hole. Tap <b>Wire</b> again on mobile to switch colors.</li>
@@ -3849,7 +3849,7 @@
     }
   });
 
-  // Unified Background OrCAD / PSpice Alias Resolver (All 101 .OLB Libraries)
+  // Unified Background SPICE / PSpice Alias Resolver (All 101 .OLB Libraries)
 
   /* =========================================================================
      REAL PHYSICAL PARTS — pin 1..3 follow the REAL package leg order
@@ -5018,7 +5018,7 @@
           return `<div style="padding:18px 8px;text-align:center;color:#94a3b8;font-size:12px;">No part matched "<b>${q.replace(/</g,'&lt;')}</b>". Try 74LS74, TL072, 2N7000, IRF540, 2N2222, J201, 4N25, UC3842...</div>`;
         }
         const hdr = aliasHit
-          ? `<div class="section-kicker" style="color:#38bdf8;">OrCAD Match: ${qUp} → ${IC_LIBRARY[aliasHit].shortLabel || aliasHit}</div>`
+          ? `<div class="section-kicker" style="color:#38bdf8;">SPICE Match: ${qUp} → ${IC_LIBRARY[aliasHit].shortLabel || aliasHit}</div>`
           : `<div class="section-kicker">Search Results (${matches.length})</div>`;
         return hdr + `<div class="ic-grid">${matches.map(d => card(d, d.code === aliasHit ? 'MATCH' : '')).join('')}</div>`;
       }
@@ -5051,8 +5051,8 @@
       const q = icTraySearch.trim();
       const aliasHit = q ? resolveIcType(q) : null;
       const hintTxt = q
-        ? (aliasHit ? `Resolved OrCAD part → <b>${IC_LIBRARY[aliasHit].shortLabel || aliasHit}</b> (${IC_LIBRARY[aliasHit].name})` : 'Filtering 56 curated breadboard parts...')
-        : 'Type any OrCAD part (e.g. 2N7000, TL072, IRF540, 74LS74, J201, 4N25)';
+        ? (aliasHit ? `Resolved SPICE part → <b>${IC_LIBRARY[aliasHit].shortLabel || aliasHit}</b> (${IC_LIBRARY[aliasHit].name})` : 'Filtering 56 curated breadboard parts...')
+        : 'Type any SPICE part (e.g. 2N7000, TL072, IRF540, 74LS74, J201, 4N25)';
 
       trays.forEach(tray => {
         const inp = tray.querySelector('.ic-search-input');
@@ -5073,7 +5073,7 @@
     trays.forEach(tray => {
       tray.innerHTML = `
         <div class="ic-search-wrap">
-          <input type="search" class="ic-search-input mono" placeholder="🔍 Search IC or OrCAD part (2N7000, TL072...)" autocomplete="off" spellcheck="false" />
+          <input type="search" class="ic-search-input mono" placeholder="🔍 Search IC or SPICE part (2N7000, TL072...)" autocomplete="off" spellcheck="false" />
           <div class="ic-search-hint"></div>
           <div class="ic-cat-tabs">
             ${IC_TRAY_CATS.map(c => `<button type="button" class="ic-cat-tab${c.id === icTrayFilterCat ? ' active' : ''}" data-cat="${c.id}">${c.label}</button>`).join('')}
@@ -5217,7 +5217,7 @@
         const pinStates = {};
         for (let p = 1; p <= def.pins; p++) pinStates[p] = 'Z';
         const anaPsu = !!(def.analog && PSU.outOn);
-        sim.icRuntime.set(ic.id, { powered: anaPsu, pinStates, reason: anaPsu ? 'BENCH PSU / MNA ACTIVE' : 'Master Power OFF' });
+        sim.icRuntime.set(ic.id, { powered: anaPsu, pinStates, reason: anaPsu ? 'DC / MNA ACTIVE' : 'Master Power OFF' });
       }
       updateAllVisuals();
       return;
@@ -5995,7 +5995,7 @@
   }
 
   /* =========================================================================
-     GW INSTEK GDS-1102B — 2-CHANNEL + EXT DIGITAL STORAGE OSCILLOSCOPE
+     OS — 2-CHANNEL + EXT DIGITAL STORAGE OSCILLOSCOPE
      ========================================================================= */
   const OSC_V_STEPS = [1e-3, 2e-3, 5e-3, 1e-2, 2e-2, 5e-2, 0.1, 0.2, 0.5, 1, 2, 5, 10];
   const OSC_T_STEPS = [50e-9, 100e-9, 200e-9, 500e-9, 1e-6, 2e-6, 5e-6, 1e-5, 2e-5, 5e-5, 1e-4, 2e-4, 5e-4, 1e-3, 2e-3, 5e-3, 1e-2, 2e-2, 5e-2, 0.1, 0.2, 0.5];
@@ -6497,7 +6497,7 @@
     document.getElementById('oscTrigMode').value = OSC.trig.mode;
     oscSyncControlsUi();
     oscDraw(true);
-    showToast('GDS-1102B Autoset applied', 'ok');
+    showToast('OS Autoset applied', 'ok');
   }
 
   function oscResetDefault() {
@@ -6513,7 +6513,7 @@
     document.getElementById('oscMathMode').value = 'OFF';
     oscSyncControlsUi();
     oscDraw(true);
-    showToast('GDS-1102B Default setup restored');
+    showToast('OS Default setup restored');
   }
 
   function oscResetProbes() {
@@ -6688,7 +6688,7 @@
   }
 
   /* =========================================================================
-     GW INSTEK SFG-1013 — 3MHz DDS FUNCTION GENERATOR + PASSIVE TRANSIENT SOLVER
+     FG — 3MHz DDS FUNCTION GENERATOR + PASSIVE TRANSIENT SOLVER
      ========================================================================= */
   const SFG = {
     open: false,
@@ -6827,7 +6827,7 @@
     const hasDiode = subParts.some(p => p.k === 'D');
     const hasNL = hasDiode || subAnalogIcs.length > 0;
     const srcIdx = ix.get(mainRoot);
-    const gSrc = 1 / 50; // Authentic SFG-1013 50Ω output impedance
+    const gSrc = 1 / 50; // Authentic FG 50Ω output impedance
 
     // Seed transient starting state from solved DC operating point (Q-point!)
     let vPrev = new Float64Array(n);
@@ -7015,7 +7015,7 @@
   function sfgSetFrequency(hz) {
     const maxHz = SFG.wave === 'TRI' ? 1e6 : 3e6;
     const clamped = Math.max(0.1, Math.min(maxHz, Number(hz) || 1000));
-    if (hz > maxHz) showToast(`SFG-1013 ${SFG.wave === 'TRI' ? 'Triangle' : 'Max'} limit: ${fmtU(maxHz, 'Hz')}`, 'err');
+    if (hz > maxHz) showToast(`FG ${SFG.wave === 'TRI' ? 'Triangle' : 'Max'} limit: ${fmtU(maxHz, 'Hz')}`, 'err');
     SFG.freq = Math.round(clamped * 10) / 10;
     SFG.entry = '';
     sfgInvalidateCache();
@@ -7115,7 +7115,7 @@
     const lbl = SFG.pick === 'main' ? '50Ω OUT' : (SFG.pick === 'ttl' ? 'TTL OUT' : 'GND');
     const pill = document.createElement('div');
     pill.className = 'hud-pill wiring';
-    pill.innerHTML = `<span>〰 Tap any hole/socket for SFG <b class="mono">${lbl}</b></span>`;
+    pill.innerHTML = `<span>〰 Tap any hole/socket for FG <b class="mono">${lbl}</b></span>`;
     const cancel = document.createElement('button');
     cancel.className = 'hud-cancel-btn';
     cancel.textContent = 'Cancel';
@@ -7127,10 +7127,10 @@
   function sfgHandleBoardTap(sx, sy, isTouch) {
     if (!SFG.pick) return false;
     const nn = findNearestNode(sx, sy, isTouch);
-    if (!nn) { showToast('Tap a breadboard hole or socket for SFG lead', 'err'); return true; }
+    if (!nn) { showToast('Tap a breadboard hole or socket for FG lead', 'err'); return true; }
     SFG.probes[SFG.pick] = nn.id;
     const lbl = SFG.pick === 'main' ? '50Ω OUT' : SFG.pick.toUpperCase();
-    showToast(`SFG-1013 ${lbl} attached to ${nn.shortLabel}`, 'ok');
+    showToast(`FG ${lbl} attached to ${nn.shortLabel}`, 'ok');
     SFG.pick = null;
     sfgInvalidateCache();
     sfgSyncProbeRings();
@@ -7176,7 +7176,7 @@
       SFG.shift = false;
       sfgInvalidateCache();
       sfgSyncUi();
-      showToast(SFG.atten40 ? 'SFG-1013 −40 dB Attenuator ON (100:1)' : 'SFG-1013 −40 dB Attenuator OFF');
+      showToast(SFG.atten40 ? 'FG −40 dB Attenuator ON (100:1)' : 'FG −40 dB Attenuator OFF');
     });
 
     document.getElementById('sfgKeypad').addEventListener('click', (e) => {
@@ -7253,7 +7253,7 @@
       sfgRestartTtlClock();
       runSimulation();
       sfgSyncUi();
-      showToast(SFG.outOn ? `SFG-1013 Output ON (${fmtU(SFG.freq, 'Hz')} ${SFG.wave})` : 'SFG-1013 Output OFF');
+      showToast(SFG.outOn ? `FG Output ON (${fmtU(SFG.freq, 'Hz')} ${SFG.wave})` : 'FG Output OFF');
     });
 
     [['sfgPickMain', 'main'], ['sfgPickTtl', 'ttl'], ['sfgPickGnd', 'gnd']].forEach(([id, key]) => {
@@ -7266,7 +7266,7 @@
         renderTopHud();
         if (SFG.pick) {
           toggleOpen(false);
-          showToast(`Tap any hole/socket for SFG ${key === 'main' ? '50Ω OUT' : key.toUpperCase()}`);
+          showToast(`Tap any hole/socket for FG ${key === 'main' ? '50Ω OUT' : key.toUpperCase()}`);
         }
       });
     });
@@ -7275,7 +7275,7 @@
       sfgResetProbes();
       runSimulation();
       renderTopHud();
-      showToast('SFG-1013 leads detached');
+      showToast('FG leads detached');
     });
 
     sfgSyncProbeRings();
@@ -7283,7 +7283,7 @@
   }
 
   /* =========================================================================
-     GW INSTEK GPS-4303 — 4-CHANNEL LINEAR DC BENCH POWER SUPPLY (CV/CC + TRACK)
+     DC — 4-CHANNEL LINEAR DC BENCH POWER SUPPLY (CV/CC + TRACK)
      ========================================================================= */
   const PSU = {
     open: false,
@@ -8063,7 +8063,7 @@
     const lbl = `${PSU.pick.ch.toUpperCase()}${PSU.pick.pol === 'p' ? '+' : '−'}`;
     const pill = document.createElement('div');
     pill.className = 'hud-pill placing';
-    pill.innerHTML = `<span>🔋 Tap any hole/socket for GPS-4303 <b class="mono">${lbl}</b></span>`;
+    pill.innerHTML = `<span>🔋 Tap any hole/socket for DC <b class="mono">${lbl}</b></span>`;
     const cancel = document.createElement('button');
     cancel.className = 'hud-cancel-btn';
     cancel.textContent = 'Cancel';
@@ -8075,10 +8075,10 @@
   function psuHandleBoardTap(sx, sy, isTouch) {
     if (!PSU.pick) return false;
     const nn = findNearestNode(sx, sy, isTouch);
-    if (!nn) { showToast('Tap a breadboard hole or socket for GPS-4303 lead', 'err'); return true; }
+    if (!nn) { showToast('Tap a breadboard hole or socket for DC lead', 'err'); return true; }
     const { ch, pol } = PSU.pick;
     PSU.ch[ch][pol] = nn.id;
-    showToast(`GPS-4303 ${ch.toUpperCase()}${pol === 'p' ? '+' : '−'} attached to ${nn.shortLabel}`, 'ok');
+    showToast(`DC ${ch.toUpperCase()}${pol === 'p' ? '+' : '−'} attached to ${nn.shortLabel}`, 'ok');
     PSU.pick = null;
     psuSyncProbeRings();
     psuSolveDcNetwork();
@@ -8121,7 +8121,7 @@
     document.getElementById('psuOutBtn').addEventListener('click', () => {
       PSU.outOn = !PSU.outOn;
       onParamChange();
-      showToast(PSU.outOn ? 'GPS-4303 Master Output ON' : 'GPS-4303 Output OFF (Preset Mode)');
+      showToast(PSU.outOn ? 'DC Master Output ON' : 'DC Output OFF (Preset Mode)');
     });
 
     document.getElementById('psuDispLeftBtn').addEventListener('click', () => {
@@ -8152,7 +8152,7 @@
       else if (p === 'pm15') { PSU.track = 'SERIES'; PSU.ch.ch1.vSet = 15; }
       document.getElementById('psuCh1V').value = PSU.ch.ch1.vSet;
       onParamChange();
-      showToast(`GPS-4303 preset: ${btn.textContent}`);
+      showToast(`DC preset: ${btn.textContent}`);
     });
 
     document.getElementById('psuCh1V').addEventListener('input', e => { PSU.ch.ch1.vSet = parseFloat(e.target.value); onParamChange(); });
@@ -8189,7 +8189,7 @@
       renderTopHud();
       if (PSU.pick) {
         toggleOpen(false);
-        showToast(`Tap any hole/socket for GPS-4303 ${ch.toUpperCase()}${pol === 'p' ? '+' : '−'}`);
+        showToast(`Tap any hole/socket for DC ${ch.toUpperCase()}${pol === 'p' ? '+' : '−'}`);
       }
     });
 
@@ -8197,7 +8197,7 @@
       psuResetProbes();
       onParamChange();
       renderTopHud();
-      showToast('GPS-4303 leads detached');
+      showToast('DC leads detached');
     });
 
     psuSyncProbeRings();
@@ -8963,7 +8963,7 @@
 
   function buildCircuitPayload() {
     const payload = {
-      format: 'virtual-dld-m21-7000a-v2',
+      format: 'virtual-trainer-board-v2',
       boards: bbRots.map((r, i) => ({ rot: r, ...(bbPos[i] ? { x: bbPos[i].x, y: bbPos[i].y } : {}) })),
       ics: state.ics.map(ic => ({ type: ic.type, board: ic.board, row: ic.row, side: ic.side })),
       wires: state.wires.map(w => ({ from: w.from, to: w.to, color: w.color, ...(w.kind ? { kind: w.kind, val: w.val, act: w.act } : {}) })),
@@ -9177,7 +9177,7 @@
       const blob = new Blob([jsonArea.value], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
-      a.href = url; a.download = 'dld-lab-circuit.json';
+      a.href = url; a.download = 'trainer-lab-circuit.json';
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
       showToast('Circuit file downloaded', 'ok');
@@ -9583,9 +9583,9 @@
     if (PSU.outOn) {
       psuActiveSources(dsu).srcs.forEach((sc, k) => {
         if (sc.p === sc.m) return;
-        src.push(`Vpsu${k + 1} ${net(sc.p, 'PSU +')} ${net(sc.m, 'PSU -')} DC ${sp(sc.vSet)}`);
+        src.push(`Vpsu${k + 1} ${net(sc.p, 'DC +')} ${net(sc.m, 'DC -')} DC ${sp(sc.vSet)}`);
         driven.add(sc.p); driven.add(sc.m);
-        src.push(`* PSU ${sc.keys.join('+')} current limit ${sp(sc.iLim)} A not modeled`);
+        src.push(`* DC ${sc.keys.join('+')} current limit ${sp(sc.iLim)} A not modeled`);
       });
     }
     const railsLive = state.powerOn && !state.sim.globalShort;
@@ -9609,7 +9609,7 @@
         else if (SFG.wave === 'TRI') wave = `PULSE(${sp(off - amp)} ${sp(off + amp)} 0 ${sp(T / 2)} ${sp(T / 2)} 0 ${sp(T)})`;
         else { const d = f < 1e6 ? SFG.duty / 100 : 0.5, tr = T / 1000; wave = `PULSE(${sp(off - amp)} ${sp(off + amp)} 0 ${sp(tr)} ${sp(tr)} ${sp(d * T - tr)} ${sp(T)})`; }
         src.push(`Vsfg sfgi ${gname(gR)} ${wave}`);
-        src.push(`Rsfg sfgi ${net(mR, 'SFG 50ohm OUT')} 50`);
+        src.push(`Rsfg sfgi ${net(mR, 'FG 50ohm OUT')} 50`);
         sfgOn = true; sfgT = T;
       }
     }
@@ -9628,8 +9628,8 @@
     out.rows = rowsRaw;
 
     const T = [];
-    T.push('Virtual DLD Lab netlist (auto-generated)');
-    T.push('* Source: MCP M21-7000A virtual trainer. Ground node 0 = trainer GND rail.');
+    T.push('Trainer Board Lab netlist (auto-generated) - Abhijit Karmakar, EEE, BRACU');
+    T.push('* Source: virtual trainer board. Ground node 0 = trainer GND rail.');
     T.push('* Behavioral op-amp / simplified device models: compare trends and DC levels, not exact digits.');
     if (!sfgOn) rowsRaw.forEach(r => T.push(`* APP DC  ${r.name} = ${r.v.toFixed(4)} V   (${r.where})`));
     out.warnings.forEach(w => T.push('* WARNING: ' + w));
@@ -9653,7 +9653,7 @@
     const blob = new Blob([text], { type: 'text/plain' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    a.href = url; a.download = 'dld-lab-netlist.cir';
+    a.href = url; a.download = 'trainer-lab-netlist.cir';
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
@@ -9679,7 +9679,7 @@
     document.getElementById('verifyNetlist').value = nl.text;
     document.getElementById('verifyWarnings').innerHTML = nl.warnings.map(w => '⚠ ' + escHtml(w)).join('<br>');
     document.getElementById('verifyTable').textContent = nl.sfg
-      ? 'Waveform (SFG) circuit: compare the scope trace with the EEcircuit .tran plot.'
+      ? 'Waveform (FG) circuit: compare the scope trace with the EEcircuit .tran plot.'
       : nl.rows.map(r => `${r.name.padEnd(5)} ${r.v.toFixed(4).padStart(9)} V   ${r.where}`).join('\n');
     document.getElementById('verifyModal').classList.add('open');
   }
