@@ -3604,6 +3604,14 @@
             </div>
             <div class="suite-row">
               <div class="suite-field" style="flex:1;">
+                <span>Boolean Equation (A–D, supports A', !A, AB, +, ·, ^, NAND, NOR, XNOR)</span>
+                <input type="text" id="kmapExpr" placeholder="e.g. A'B + AB'  or  (A ^ B) & C  or  A'B'C + BD'" />
+              </div>
+              <button class="btn" id="btnKmapParseEq" style="align-self:flex-end;">Parse → K-Map</button>
+              <button class="btn active" id="btnKmapBuildEq" style="align-self:flex-end;">⚡ Build Eq</button>
+            </div>
+            <div class="suite-row">
+              <div class="suite-field" style="flex:1;">
                 <span>Minterms Σm (tap cells below or enter e.g. 1,2,4,7)</span>
                 <input type="text" id="kmapMinterms" value="1,2,4,7" placeholder="e.g. 1,2,4,7" />
               </div>
@@ -3616,7 +3624,14 @@
                 <div><span style="color:#94a3b8;">Minimized SOP:</span><div class="mono" id="kmapSopOut" style="color:#4ade80;font-weight:800;font-size:12.5px;margin-top:2px;">—</div></div>
                 <div><span style="color:#94a3b8;">Minimized POS:</span><div class="mono" id="kmapPosOut" style="color:#fde68a;font-weight:700;font-size:11.5px;margin-top:2px;">—</div></div>
                 <div class="mono" id="kmapGroupsOut" style="color:#94a3b8;font-size:10.5px;"></div>
-                <button class="btn active" id="btnKmapBuild" style="margin-top:4px;">⚡ Auto-Wire Minimized SOP on Board</button>
+                <div style="display:flex;gap:5px;align-items:center;margin-top:4px;">
+                  <select id="kmapGateMode" style="background:#0f172a;color:#e2e8f0;border:1px solid #334155;border-radius:6px;padding:5px 6px;font-size:11px;flex:1;">
+                    <option value="sop">SOP (7404+7408+7432)</option>
+                    <option value="nand">NAND-Only (7400)</option>
+                    <option value="nor">NOR-Only (7402)</option>
+                  </select>
+                </div>
+                <button class="btn active" id="btnKmapBuild" style="margin-top:2px;">⚡ Auto-Wire on Board</button>
               </div>
             </div>
           </div>
@@ -5978,6 +5993,7 @@
     for (let i = 0; i < 14; i++) addDrv(baseDrivers, dsu.find(`SW_${i}`), state.switches[i].value, `B${i}`);
     addDrv(baseDrivers, dsu.find('CLK_OUT'), AUTO_CLK.bit, 'CLK');
     sfgApplyDigitalDrivers(dsu, addDrv, baseDrivers);
+    ne555ApplyDigitalDrivers(dsu, addDrv, baseDrivers);
 
     const resolveDrivers = (drvMap) => {
       const res = new Map();
@@ -6158,8 +6174,8 @@
     oscNotifySim();
     sfgInvalidateCache();
     renderWires();
+    if (typeof updateV3HardwareVisuals === 'function') updateV3HardwareVisuals(true);
     renderTopHud();
-    if (typeof updateV3HardwareVisuals === 'function') updateV3HardwareVisuals();
     if (state.selectedIcId) renderInspector();
     if (state.activeNodeId) updateNodeHud(state.activeNodeId);
     if (typeof scheduleAutosave === 'function') scheduleAutosave();
@@ -6834,7 +6850,7 @@
     if (m === 'V') {
       if (state.powerOn && state.sim.globalShort) return out('SHORT', '+5V to GND dead short');
       if (!state.powerOn && !PSU.outOn) return out('0.000 V', 'Power OFF');
-      const vMap = psuSolveDcNetwork();
+      const vMap = PSU.dcMap.size ? PSU.dcMap : psuSolveDcNetwork();
       const dv = (vMap.get(R) || 0) - (vMap.get(B) || 0);
       return out(dv.toFixed(3) + ' V', 'DC volts (red − black)');
     }
@@ -6906,6 +6922,7 @@
     };
     [['', '🔌 Wire'], ['R', 'R'], ['C', 'C'], ['D', 'D'], ['L', 'L']].forEach(([k, label]) => {
       const b = document.createElement('button');
+      b.dataset.part = k;
       b.className = 'btn' + (k === PART.kind ? ' active' : '');
       b.textContent = label;
       b.title = k ? PARTS[k].n + ': tap 2 holes (diode: anode first)' : 'Plain jumper wire';
@@ -6995,8 +7012,8 @@
     acEvaluator: null
   };
 
-  function oscSolveDcVoltages() {
-    OSC.dcMap = new Map(psuSolveDcNetwork());
+  function oscSolveDcVoltages(force = false) {
+    OSC.dcMap = new Map((!force && PSU.dcMap.size) ? PSU.dcMap : psuSolveDcNetwork());
   }
 
   function oscNodeVoltageNow(nodeId, tSec) {
@@ -7082,7 +7099,7 @@
       const srcProbe = OSC.probes[OSC.trig.src];
       const lvl = OSC.trig.level;
       const slope = OSC.trig.slope;
-      const synthPeriod = srcProbe === 'CAL' ? 1e-3 : (SFG.outOn ? 1 / SFG.freq : 1e-3);
+      const synthPeriod = srcProbe === 'CAL' ? 1e-3 : (SFG.outOn ? 1 / SFG.freq : (ne555GetPeriod(srcProbe) || 1e-3));
       const searchSpan = isSynth(srcProbe) ? (1.25 * synthPeriod) : Math.min(4, span * 3);
       const steps = 320;
       const stepDt = searchSpan / steps;
@@ -7435,8 +7452,9 @@
       OSC.trig.level = 2.5;
       OSC.trig.mode = 'AUTO';
     } else {
-      if (SFG.outOn && OSC.acEvaluator && OSC.acEvaluator(OSC.probes[targetKey], 0) !== null) {
-        const wantTdiv = (2.5 / SFG.freq) / 10;
+      const neT = ne555GetPeriod(OSC.probes[targetKey]);
+      if ((SFG.outOn || neT) && OSC.acEvaluator && OSC.acEvaluator(OSC.probes[targetKey], 0) !== null) {
+        const wantTdiv = (2.5 / (SFG.outOn ? SFG.freq : (1 / neT))) / 10;
         let bestT = OSC_T_STEPS.length - 1;
         for (let i = 0; i < OSC_T_STEPS.length; i++) if (OSC_T_STEPS[i] >= wantTdiv) { bestT = i; break; }
         OSC.tIdx = bestT;
@@ -8117,7 +8135,10 @@
     const fab = document.getElementById('sfgFab');
     panel.addEventListener('wheel', e => e.stopPropagation());
 
-    OSC.acEvaluator = sfgEvaluateNodeVoltage;
+    OSC.acEvaluator = (nodeId, tSec) => {
+      const v = sfgEvaluateNodeVoltage(nodeId, tSec);
+      return v !== null ? v : ne555EvaluateNodeVoltage(nodeId, tSec);
+    };
 
     const toggleOpen = (force) => {
       SFG.open = typeof force === 'boolean' ? force : !SFG.open;
@@ -10206,7 +10227,9 @@
     if (data.instruments && typeof data.instruments === 'object') {
       const ins = data.instruments;
       if (ins.dmm) {
-        if (['V', 'R', 'C', 'D', 'B'].includes(ins.dmm.mode)) DMM.mode = ins.dmm.mode;
+        if (['V', 'R', 'C', 'L', 'D', 'K'].includes(ins.dmm.mode)) DMM.mode = ins.dmm.mode;
+        const dmSel = document.getElementById('dmmMode');
+        if (dmSel) dmSel.value = DMM.mode;
         DMM.red = validNode(ins.dmm.red);
         DMM.black = validNode(ins.dmm.black);
         DMM.pick = null;
@@ -10227,6 +10250,13 @@
             PSU.ch[k].m = validNode(sc.m);
           });
         }
+        document.getElementById('psuCh1V').value = PSU.ch.ch1.vSet;
+        document.getElementById('psuCh1I').value = PSU.ch.ch1.iLim;
+        document.getElementById('psuCh2V').value = PSU.ch.ch2.vSet;
+        document.getElementById('psuCh2I').value = PSU.ch.ch2.iLim;
+        document.getElementById('psuCh3V').value = PSU.ch.ch3.vSet;
+        document.getElementById('psuCh4V').value = PSU.ch.ch4.vSet;
+        psuSyncProbeRings();
         psuSyncUi();
       }
       if (ins.sfg) {
@@ -10243,7 +10273,12 @@
           SFG.probes.ttl = validNode(ins.sfg.probes.ttl);
           SFG.probes.gnd = validNode(ins.sfg.probes.gnd);
         }
+        document.getElementById('sfgAmplRange').value = SFG.ampl;
+        document.getElementById('sfgOffRange').value = SFG.offset;
+        document.getElementById('sfgDutyRange').value = SFG.duty;
         sfgInvalidateCache();
+        sfgSyncProbeRings();
+        sfgRestartTtlClock();
         sfgSyncUi();
       }
       if (ins.osc) {
@@ -10254,7 +10289,7 @@
         if (Array.isArray(ins.osc.cursors) && ins.osc.cursors.length === 2) OSC.cursors = ins.osc.cursors.map(v => Math.max(0.02, Math.min(0.98, +v || 0.5)));
         if (Number.isInteger(ins.osc.tIdx)) OSC.tIdx = Math.max(0, Math.min(OSC_T_STEPS.length - 1, ins.osc.tIdx));
         if (Number.isFinite(ins.osc.hPos)) OSC.hPos = Math.max(-5, Math.min(5, ins.osc.hPos));
-        if (['OFF', 'ADD', 'SUB', 'FFT1', 'FFT2'].includes(ins.osc.math)) OSC.math = ins.osc.math;
+        if (['OFF', 'ADD', 'SUB', 'MUL', 'FFT1', 'FFT2'].includes(ins.osc.math)) OSC.math = ins.osc.math;
         if (ins.osc.trig) {
           if (['ch1', 'ch2', 'ext'].includes(ins.osc.trig.src)) OSC.trig.src = ins.osc.trig.src;
           if (['AUTO', 'NORM', 'SINGLE'].includes(ins.osc.trig.mode)) OSC.trig.mode = ins.osc.trig.mode;
@@ -10279,7 +10314,13 @@
             OSC.ch[k].inv = !!c.inv;
           });
         }
+        document.getElementById('oscCh1Cpl').value = OSC.ch.ch1.cpl;
+        document.getElementById('oscCh2Cpl').value = OSC.ch.ch2.cpl;
+        document.getElementById('oscTrigSrc').value = OSC.trig.src;
+        document.getElementById('oscTrigMode').value = OSC.trig.mode;
+        document.getElementById('oscMathMode').value = OSC.math;
         OSC.pick = null;
+        oscSyncProbeRings();
         oscSyncControlsUi();
       }
     }
@@ -10414,7 +10455,9 @@
   const AUTOSAVE_KEY = 'virtualDldLab.autosave.v1';
   let lastAutosave = '';
   let autosaveTimer = null;
+  let autosaveReady = false;
   function autosaveTick() {
+    if (!autosaveReady) return;
     if (autosaveTimer) { clearTimeout(autosaveTimer); autosaveTimer = null; }
     try {
       const cur = JSON.stringify(buildCircuitPayload());
@@ -10424,6 +10467,7 @@
     } catch (e) { /* storage unavailable or full: ignore */ }
   }
   function scheduleAutosave() {
+    if (!autosaveReady) return;
     if (autosaveTimer) clearTimeout(autosaveTimer);
     autosaveTimer = setTimeout(autosaveTick, 650);
   }
@@ -12404,7 +12448,7 @@
     ctx.fillStyle = '#0f172a'; ctx.fillRect(0, 0, W, H);
     ctx.strokeStyle = '#334155'; ctx.lineWidth = 2; ctx.strokeRect(8, 8, W - 16, H - 16);
     ctx.fillStyle = '#e2e8f0'; ctx.font = '800 15px system-ui, sans-serif';
-    ctx.fillText('Trainer Board Lab v2 — Live Breadboard Layout Snapshot', 22, 30);
+    ctx.fillText('Trainer Board Lab v3 — Live Breadboard Layout Snapshot', 22, 30);
     ctx.fillStyle = '#94a3b8'; ctx.font = '600 11px ui-monospace, monospace';
     ctx.fillText(`ICs: ${state.ics.length} • Wires/Parts: ${state.wires.length} • Routing: ${state.wireStyle.toUpperCase()} • Power: ${state.powerOn ? 'ON' : 'OFF'}`, 22, 48);
 
@@ -12512,7 +12556,7 @@
       </style></head><body>
       <div class="noprint"><button onclick="window.print()">🖨 Print / Save as PDF</button></div>
       <div class="hdr">
-        <div><h1>${escHtml(meta.title)}</h1><div class="meta"><b>Course:</b> ${escHtml(meta.course)} &nbsp;|&nbsp; <b>Bench:</b> Trainer Board Lab v2 (Abhijit Karmakar · EEE · BRACU)</div></div>
+        <div><h1>${escHtml(meta.title)}</h1><div class="meta"><b>Course:</b> ${escHtml(meta.course)} &nbsp;|&nbsp; <b>Bench:</b> Trainer Board Lab v3 (Abhijit Karmakar · EEE · BRACU)</div></div>
         <div class="meta" style="text-align:right;"><b>Name:</b> ${escHtml(meta.name)}<br/><b>ID:</b> ${escHtml(meta.id)}<br/><b>Date:</b> ${escHtml(new Date().toLocaleDateString())}</div>
       </div>
       <h2>1. Breadboard Circuit Layout</h2>
@@ -13094,7 +13138,123 @@
     });
   }
 
-  function updateV3HardwareVisuals() {
+  const NE555_AST = { list: [], timer: null, timerKey: '' };
+
+  function ne555RefreshAstables() {
+    const dsu = state.sim.dsu;
+    const found = [];
+    if (dsu && (state.powerOn || PSU.outOn) && !(state.powerOn && state.sim.globalShort)) {
+      const rootOf = id => dsu.find(getStripId(id));
+      const vccRoot = rootOf('RAIL_VCC'), gndRoot = rootOf('RAIL_GND');
+      const vOf = r => {
+        if (PSU.dcMap && PSU.dcMap.has(r)) return PSU.dcMap.get(r);
+        if (state.powerOn && r === vccRoot) return 5;
+        if (r === gndRoot) return 0;
+        return 0;
+      };
+      const parts = state.wires
+        .filter(w => w.kind)
+        .map(w => ({ k: w.kind, a: rootOf(w.from), b: rootOf(w.to), v: w.act || w.val }));
+      const parallelR = (r1, r2) => {
+        let g = 0;
+        for (const p of parts) {
+          if (p.k === 'R' && ((p.a === r1 && p.b === r2) || (p.a === r2 && p.b === r1))) g += 1 / p.v;
+        }
+        return g > 0 ? 1 / g : 0;
+      };
+      const parallelC = (r1, r2) => {
+        let c = 0;
+        for (const p of parts) {
+          if (p.k === 'C' && ((p.a === r1 && p.b === r2) || (p.a === r2 && p.b === r1))) c += p.v;
+        }
+        return c;
+      };
+
+      for (const ic of state.ics) {
+        if (ic.type !== 'NE555') continue;
+        const pr = p => dsu.find(getIcPinStripId(ic, p));
+        const rG = pr(1), rTr = pr(2), rO = pr(3), rRst = pr(4), rCtrl = pr(5), rTh = pr(6), rDis = pr(7), rV = pr(8);
+        const vG = vOf(rG), vcc = vOf(rV) - vG;
+        if (vcc < 2.0 || rTr !== rTh || rRst === rG) continue;
+        const C = parallelC(rTh, rG);
+        const Ra = parallelR(rV, rDis);
+        const Rb = parallelR(rDis, rTh);
+        if (!(C > 0 && Ra > 0 && Rb > 0)) continue;
+        const vHi = (rCtrl !== rG && PSU.dcMap.has(rCtrl) && Math.abs(vOf(rCtrl) - vG - (2 / 3) * vcc) < vcc * 0.3)
+          ? (vOf(rCtrl) - vG) : (2 / 3) * vcc;
+        const vLo = 0.5 * vHi;
+        const th = (Ra + Rb) * C * Math.log((vcc - vLo) / Math.max(1e-3, vcc - vHi));
+        const tl = Rb * C * Math.log(vHi / Math.max(1e-3, vLo));
+        const T = th + tl;
+        if (!(T > 1e-7 && Number.isFinite(T))) continue;
+        if (typeof ic._astBit !== 'number') ic._astBit = 1;
+        found.push({ ic, rG, rTr, rO, rDis, vG, vcc, vHi, vLo, Ra, Rb, C, th, tl, T, freq: 1 / T });
+      }
+    }
+    NE555_AST.list = found;
+
+    const nextKey = found.map(a => `${a.ic.id}:${Math.round(Math.min(a.freq, 20) * 10)}`).join('|');
+    if (nextKey !== NE555_AST.timerKey) {
+      NE555_AST.timerKey = nextKey;
+      if (NE555_AST.timer) { clearInterval(NE555_AST.timer); NE555_AST.timer = null; }
+      if (found.length) {
+        const effHz = Math.min(20, Math.max(...found.map(a => a.freq)));
+        const halfMs = Math.max(25, Math.round(500 / effHz));
+        NE555_AST.timer = setInterval(() => {
+          if (!NE555_AST.list.length || (!state.powerOn && !PSU.outOn)) return;
+          NE555_AST.list.forEach(a => { a.ic._astBit = a.ic._astBit ? 0 : 1; });
+          runSimulation();
+        }, halfMs);
+      }
+    }
+  }
+
+  function ne555ApplyDigitalDrivers(dsu, addDrv, baseDrivers) {
+    for (const a of NE555_AST.list) {
+      addDrv(baseDrivers, dsu.find(getIcPinStripId(a.ic, 3)), a.ic._astBit ? 1 : 0, 'NE555:OUT');
+    }
+  }
+
+  function ne555GetPeriod(nodeId) {
+    if (!nodeId || !NE555_AST.list.length || !state.sim.dsu) return null;
+    const r = state.sim.dsu.find(getStripId(nodeId));
+    const hit = NE555_AST.list.find(a => r === a.rO || r === a.rTr || r === a.rDis);
+    return hit ? hit.T : null;
+  }
+
+  function ne555EvaluateNodeVoltage(nodeId, tSec) {
+    if (!NE555_AST.list.length || !state.sim.dsu) return null;
+    const dsu = state.sim.dsu;
+    const evalRoot = (r) => {
+      for (const a of NE555_AST.list) {
+        if (r !== a.rO && r !== a.rTr && r !== a.rDis) continue;
+        const u = ((tSec % a.T) + a.T) % a.T;
+        if (u < a.th) {
+          if (r === a.rO) return a.vG + Math.max(0, a.vcc - 1.2);
+          const vc = a.vcc - (a.vcc - a.vLo) * Math.exp(-u / ((a.Ra + a.Rb) * a.C));
+          if (r === a.rTr) return a.vG + vc;
+          return a.vG + vc + (a.Rb / (a.Ra + a.Rb)) * (a.vcc - vc);
+        } else {
+          const ud = u - a.th;
+          if (r === a.rO) return a.vG + 0.1;
+          if (r === a.rTr) return a.vG + a.vHi * Math.exp(-ud / (a.Rb * a.C));
+          return a.vG + 0.05;
+        }
+      }
+      return null;
+    };
+    const rNode = dsu.find(getStripId(nodeId));
+    const vSig = evalRoot(rNode);
+    if (vSig === null) return null;
+    if (OSC.probes.gnd) {
+      const rRef = dsu.find(getStripId(OSC.probes.gnd));
+      const vRefAc = evalRoot(rRef);
+      return vSig - (vRefAc !== null ? vRefAc : (OSC.dcMap.get(rRef) || 0));
+    }
+    return vSig;
+  }
+
+  function updateV3HardwareVisuals(skipHud = false) {
     // 1. Auto-Clock LED
     const clkLed = document.getElementById('autoClkLed');
     if (clkLed) clkLed.classList.toggle('high', !!(state.powerOn && AUTO_CLK.bit));
@@ -13150,11 +13310,11 @@
       try { BUZZER_AUDIO.gain.gain.setTargetAtTime(0, BUZZER_AUDIO.ctx.currentTime, 0.02); } catch (e) {}
     }
 
-    // 4. Thermal Audit & Live Flow Overlay
+    // 4. NE555 Astables, Thermal Audit & Live Flow Overlay
+    ne555RefreshAstables();
     computeThermalAudit();
     renderLiveFlowOverlay();
-    // Refresh thermal pill in top HUD cleanly
-    renderTopHud();
+    if (!skipHud) renderTopHud();
   }
 
   // ---- AUTO-GENERATED IEEE/IEC SCHEMATIC SVG GENERATOR ----
@@ -13351,7 +13511,7 @@
   }
 
   // ---- K-MAP BOOLEAN MINIMIZER (2/3/4 VARS) + 1-CLICK AUTO-WIRER ----
-  const KMAP = { vars: 3, cells: new Array(16).fill(0), lastSopTerms: [] };
+  const KMAP = { vars: 3, cells: new Array(16).fill(0), lastSopTerms: [], lastPosTerms: [] };
   const GRAY2 = [0, 1, 3, 2];
 
   function kmapSolve(nVars, cells) {
@@ -13471,6 +13631,7 @@
     // Also solve POS by inverting 0s and 1s (De Morgan)
     const invCells = KMAP.cells.slice(0, 1 << n).map(v => v === 1 ? 0 : v === 0 ? 1 : 2);
     const invSol = kmapSolve(n, invCells);
+    KMAP.lastPosTerms = invSol.terms;
     const varNames = ['A', 'B', 'C', 'D'];
     const posStr = invSol.sop === '0' ? '1' : invSol.sop === '1' ? '0'
       : invSol.terms.map(t => '(' + Object.keys(t).map(k => varNames[+k] + (t[k] ? "'" : '')).join('+') + ')').join('·');
@@ -13480,25 +13641,154 @@
     document.getElementById('kmapGroupsOut').textContent = sol.groups.length ? `Groups: ${sol.groups.join(' ')}` : '';
   }
 
+  function compileBoolEquation(rawInput) {
+    let s = String(rawInput || '').trim();
+    if (!s) throw new Error('Enter a Boolean equation (e.g. A\'B + AB\' or (A ^ B) & C)');
+    s = s.replace(/^[A-Za-z]\w*\s*(?:\([^)]*\))?\s*=\s*/, '');
+    s = s.replace(/[’′`]/g, "'")
+         .replace(/[¬~]/g, '!')
+         .replace(/[·•×∧]/g, '&')
+         .replace(/[∨]/g, '|')
+         .replace(/[⊕]/g, '^')
+         .replace(/[⊙]/g, ' XNOR ');
+
+    const rawToks = [];
+    let pos = 0;
+    while (pos < s.length) {
+      if (/\s/.test(s[pos])) { pos++; continue; }
+      const rest = s.slice(pos);
+      const kw = rest.match(/^(?:XNOR|NAND|NOR|XOR|AND|NOT|OR)(?![A-Za-z0-9_])/i);
+      if (kw) { rawToks.push({ t: 'OP', v: kw[0].toUpperCase() }); pos += kw[0].length; continue; }
+      const sw = rest.match(/^B([0-3])(?![0-9])/i);
+      if (sw) { rawToks.push({ t: 'VAR', v: +sw[1] }); pos += 2; continue; }
+      const ch = s[pos];
+      if (/[A-Da-d]/.test(ch)) { rawToks.push({ t: 'VAR', v: ch.toUpperCase().charCodeAt(0) - 65 }); pos++; continue; }
+      if (ch === '0' || ch === '1') { rawToks.push({ t: 'CONST', v: +ch }); pos++; continue; }
+      if ("!'&*|+^()".includes(ch)) { rawToks.push({ t: ch, v: ch }); pos++; continue; }
+      throw new Error(`Unsupported symbol "${ch}" — use A–D (or B0–B3) and ' ! & * + | ^ ( )`);
+    }
+    if (!rawToks.length) throw new Error('Equation is empty');
+
+    const toks = [];
+    let maxVar = -1;
+    const endsAtom = tk => tk.t === 'VAR' || tk.t === 'CONST' || tk.t === ')' || tk.t === "'";
+    const startsAtom = tk => tk.t === 'VAR' || tk.t === 'CONST' || tk.t === '(' || tk.t === '!' || (tk.t === 'OP' && tk.v === 'NOT');
+    for (let i = 0; i < rawToks.length; i++) {
+      const tk = rawToks[i];
+      if (tk.t === 'VAR' && tk.v > maxVar) maxVar = tk.v;
+      if (toks.length && endsAtom(toks[toks.length - 1]) && startsAtom(tk)) toks.push({ t: '&', v: '&' });
+      toks.push(tk);
+    }
+
+    let idx = 0;
+    const peek = () => toks[idx];
+    const next = () => toks[idx++];
+    function parseOr() {
+      let fn = parseXor();
+      while (peek() && (peek().t === '|' || peek().t === '+' || (peek().t === 'OP' && (peek().v === 'OR' || peek().v === 'NOR')))) {
+        const op = next(), rhs = parseXor(), lhs = fn;
+        fn = op.v === 'NOR' ? (v => (lhs(v) | rhs(v)) ? 0 : 1) : (v => lhs(v) | rhs(v));
+      }
+      return fn;
+    }
+    function parseXor() {
+      let fn = parseAnd();
+      while (peek() && (peek().t === '^' || (peek().t === 'OP' && (peek().v === 'XOR' || peek().v === 'XNOR')))) {
+        const op = next(), rhs = parseAnd(), lhs = fn;
+        fn = op.v === 'XNOR' ? (v => (lhs(v) ^ rhs(v)) ? 0 : 1) : (v => lhs(v) ^ rhs(v));
+      }
+      return fn;
+    }
+    function parseAnd() {
+      let fn = parsePrefix();
+      while (peek() && (peek().t === '&' || peek().t === '*' || (peek().t === 'OP' && (peek().v === 'AND' || peek().v === 'NAND')))) {
+        const op = next(), rhs = parsePrefix(), lhs = fn;
+        fn = op.v === 'NAND' ? (v => (lhs(v) & rhs(v)) ? 0 : 1) : (v => lhs(v) & rhs(v));
+      }
+      return fn;
+    }
+    function parsePrefix() {
+      if (peek() && (peek().t === '!' || (peek().t === 'OP' && peek().v === 'NOT'))) {
+        next(); const sub = parsePrefix(); return v => sub(v) ? 0 : 1;
+      }
+      return parsePostfix();
+    }
+    function parsePostfix() {
+      let fn = parseAtom();
+      while (peek() && peek().t === "'") { next(); const sub = fn; fn = v => sub(v) ? 0 : 1; }
+      return fn;
+    }
+    function parseAtom() {
+      const tk = next();
+      if (!tk) throw new Error('Incomplete equation');
+      if (tk.t === 'VAR') { const bi = tk.v; return v => v[bi] ? 1 : 0; }
+      if (tk.t === 'CONST') { const c = tk.v; return () => c; }
+      if (tk.t === '(') {
+        const inner = parseOr();
+        if (!peek() || next().t !== ')') throw new Error('Missing closing ")"');
+        return inner;
+      }
+      throw new Error(`Unexpected token "${tk.v}"`);
+    }
+
+    const evalFn = parseOr();
+    if (idx < toks.length) throw new Error(`Unexpected "${toks[idx].v}"`);
+    const nVars = Math.max(2, Math.min(4, maxVar + 1));
+    const cells = new Array(16).fill(0), mins = [];
+    for (let m = 0; m < (1 << nVars); m++) {
+      const env = [0, 0, 0, 0];
+      for (let b = 0; b < nVars; b++) env[b] = (m >> (nVars - 1 - b)) & 1;
+      const bit = evalFn(env) ? 1 : 0;
+      cells[m] = bit;
+      if (bit) mins.push(m);
+    }
+    return { nVars, cells, mins };
+  }
+
+  function applyKmapEquation(autoBuild = false) {
+    const raw = document.getElementById('kmapExpr')?.value || '';
+    try {
+      const res = compileBoolEquation(raw);
+      KMAP.vars = res.nVars;
+      const sel = document.getElementById('kmapVars');
+      if (sel) sel.value = String(res.nVars);
+      KMAP.cells = res.cells;
+      document.getElementById('kmapMinterms').value = res.mins.join(',');
+      renderKmapUi();
+      if (autoBuild) buildKmapOnBoard();
+      else showToast(`Parsed ${res.nVars}-var equation (${res.mins.length} minterms) → ${document.getElementById('kmapSopOut').textContent}`, 'ok');
+    } catch (err) {
+      showToast(`Equation error: ${err.message}`, 'err');
+    }
+  }
+
   function buildKmapOnBoard() {
     const terms = KMAP.lastSopTerms;
+    const posTerms = KMAP.lastPosTerms || [];
     const nVars = KMAP.vars;
+    const gateMode = document.getElementById('kmapGateMode')?.value || 'sop';
     loadDemoCircuit('empty');
     state.powerOn = true;
 
     const addW = (from, to, color) => state.wires.push({ id: genId('w'), from, to, color });
+    const setTruthCheck = (expr) => {
+      document.getElementById('ttInputs').value = Array.from({ length: nVars }, (_, i) => i).join(',');
+      document.getElementById('ttOutputs').value = '0';
+      const exEl = document.getElementById('ttExpr');
+      if (exEl) exEl.value = expr;
+    };
+
     if (!terms.length) {
       addW('GND_0', 'LED_0', '#1f2937');
-      renderIcs(); runSimulation(); refreshSuiteSummary();
+      renderIcs(); runSimulation(); refreshSuiteSummary(); setTruthCheck('0');
       showToast('Auto-wired constant F = 0 onto LED L0', 'ok'); return;
     }
     if (terms.length === 1 && !Object.keys(terms[0]).length) {
       addW('VCC_0', 'LED_0', '#ef4444');
-      renderIcs(); runSimulation(); refreshSuiteSummary();
+      renderIcs(); runSimulation(); refreshSuiteSummary(); setTruthCheck('1');
       showToast('Auto-wired constant F = 1 onto LED L0', 'ok'); return;
     }
 
-    // Power rails on BB0 & BB1 + row 20/21 bridges
     const poweredBoards = new Set();
     const ensureBoardPower = (b) => {
       if (poweredBoards.has(b)) return;
@@ -13510,21 +13800,19 @@
       addW(`BB${b}:LN:20`, `BB${b}:LN:21`, '#1f2937');
     };
 
-    // Place DIP-14 ICs neatly across boards (max 3 per board at rows 4, 14, 24)
     const slots = [];
-    for (let b = 0; b < 3; b++) [4, 14, 24].forEach(r => slots.push({ board: b, row: r }));
+    for (let b = 0; b < BB_MAX; b++) [3, 12, 22, 31].forEach(r => slots.push({ board: b, row: r }));
     let slotPtr = 0;
     const allocIc = (type) => {
       const s = slots[slotPtr++];
-      if (!s) throw new Error('Expression too large for 9 ICs');
+      if (!s) throw new Error(`Expression exceeds ${slots.length}-IC board limit`);
       ensureBoardPower(s.board);
       const ic = { id: genId('ic'), type, board: s.board, row: s.row, count: 0, lastStableClk: 0, seenClk: 0 };
       state.ics.push(ic);
-      addW(`BB${s.board}:j:${s.row}`, `BB${s.board}:RP:${s.row}`, '#ef4444'); // Pin 14 VCC
-      addW(`BB${s.board}:a:${s.row + 6}`, `BB${s.board}:LN:${s.row + 6}`, '#1f2937'); // Pin 7 GND
+      addW(`BB${s.board}:j:${s.row}`, `BB${s.board}:RP:${s.row}`, '#ef4444');
+      addW(`BB${s.board}:a:${s.row + 6}`, `BB${s.board}:LN:${s.row + 6}`, '#1f2937');
       return ic;
     };
-    // Pick an unused breadboard hole on a given IC pin strip
     const holeUsed = new Set();
     const pinHole = (ic, pinNum) => {
       const def = IC_LIBRARY[ic.type], half = def.pins / 2;
@@ -13538,54 +13826,141 @@
       return `BB${ic.board}:${cols[0]}:${row}`;
     };
 
-    // 1. Allocate 7404 inverters if any complemented literal is needed
-    const needInv = new Set();
-    terms.forEach(t => Object.entries(t).forEach(([k, v]) => { if (v === 0) needInv.add(+k); }));
-    const litNode = {}; // e.g. '0:1' -> 'SW_0', '0:0' -> inverted hole
-    for (let i = 0; i < nVars; i++) litNode[`${i}:1`] = `SW_${i}`;
-    if (needInv.size) {
-      const invIc = allocIc('7404');
-      const invGates = [[1, 2], [3, 4], [5, 6], [9, 8], [11, 10], [13, 12]];
-      let gi = 0;
-      [...needInv].sort().forEach(v => {
-        const [pIn, pOut] = invGates[gi++];
-        addW(`SW_${v}`, pinHole(invIc, pIn), ['#facc15', '#3b82f6', '#22c55e', '#f97316'][v % 4]);
-        litNode[`${v}:0`] = pinHole(invIc, pOut);
-      });
-    }
-
-    // Helper for allocating 2-input gates (7408 / 7432)
-    const gatePins = [[1, 2, 3], [4, 5, 6], [9, 10, 8], [12, 13, 11]];
-    const makePool = (type) => {
+    const stdGatePins = [[1, 2, 3], [4, 5, 6], [9, 10, 8], [12, 13, 11]];
+    const norGatePins = [[2, 3, 1], [5, 6, 4], [8, 9, 10], [11, 12, 13]]; // 7402 authentic reversed pinout
+    const makePool = (type, pinsTable = stdGatePins) => {
       let curIc = null, idx = 4;
       return (srcA, srcB, color) => {
         if (idx >= 4) { curIc = allocIc(type); idx = 0; }
-        const [pA, pB, pY] = gatePins[idx++];
+        const [pA, pB, pY] = pinsTable[idx++];
         addW(srcA, pinHole(curIc, pA), color);
         addW(srcB, pinHole(curIc, pB), color);
         return pinHole(curIc, pY);
       };
     };
-    const addAnd = makePool('7408');
-    const addOr = makePool('7432');
 
-    // 2. Build each product term
-    const prodOuts = terms.map((t, ti) => {
-      const lits = Object.entries(t).map(([k, v]) => litNode[`${k}:${v}`]);
-      let acc = lits[0];
-      for (let i = 1; i < lits.length; i++) acc = addAnd(acc, lits[i], ['#22c55e', '#38bdf8', '#a855f7', '#fb923c'][ti % 4]);
-      return acc;
-    });
+    const swCols = ['#facc15', '#3b82f6', '#22c55e', '#f97316'];
+    const termCols = ['#22c55e', '#38bdf8', '#a855f7', '#fb923c'];
+    let finalOut = null;
 
-    // 3. Sum all product terms with OR gates
-    let finalOut = prodOuts[0];
-    for (let i = 1; i < prodOuts.length; i++) finalOut = addOr(finalOut, prodOuts[i], '#facc15');
-    addW(finalOut, 'LED_0', '#f1f5f9');
+    try {
+      if (gateMode === 'nand') {
+        const addNand = makePool('7400', stdGatePins);
+        const invCache = {};
+        const getInv = (v) => invCache[v] || (invCache[v] = addNand(`SW_${v}`, `SW_${v}`, swCols[v % 4]));
+        const getLit = (v, val) => val ? `SW_${v}` : getInv(v);
 
+        if (terms.length === 1 && Object.keys(terms[0]).length === 1) {
+          const [[k, v]] = Object.entries(terms[0]);
+          finalOut = getLit(+k, v);
+        } else {
+          const pBars = terms.map((t, ti) => {
+            const entries = Object.entries(t);
+            const col = termCols[ti % 4];
+            if (entries.length === 1) {
+              const [k, v] = entries[0];
+              return v ? getInv(+k) : `SW_${+k}`;
+            }
+            const lits = entries.map(([k, v]) => getLit(+k, v));
+            let acc = lits[0];
+            for (let i = 1; i < lits.length - 1; i++) {
+              const nb = addNand(acc, lits[i], col);
+              acc = addNand(nb, nb, col);
+            }
+            return addNand(acc, lits[lits.length - 1], col);
+          });
+          if (pBars.length === 1) {
+            finalOut = addNand(pBars[0], pBars[0], '#facc15');
+          } else {
+            let acc = addNand(pBars[0], pBars[1], '#facc15');
+            for (let i = 2; i < pBars.length; i++) {
+              const accBar = addNand(acc, acc, '#facc15');
+              acc = addNand(accBar, pBars[i], '#facc15');
+            }
+            finalOut = acc;
+          }
+        }
+      } else if (gateMode === 'nor') {
+        const addNor = makePool('7402', norGatePins);
+        const invCache = {};
+        const getInv = (v) => invCache[v] || (invCache[v] = addNor(`SW_${v}`, `SW_${v}`, swCols[v % 4]));
+        // POS clause from inverted-K-Map term: t[k]===0 -> literal X_k (pos), t[k]===1 -> literal X_k' (neg)
+        const getClauseLit = (v, invVal) => invVal ? getInv(v) : `SW_${v}`;
+
+        if (posTerms.length === 1 && Object.keys(posTerms[0]).length === 1) {
+          const [[k, v]] = Object.entries(posTerms[0]);
+          finalOut = getClauseLit(+k, v);
+        } else {
+          const sBars = posTerms.map((t, ti) => {
+            const entries = Object.entries(t);
+            const col = termCols[ti % 4];
+            if (entries.length === 1) {
+              const [k, v] = entries[0];
+              return v ? `SW_${+k}` : getInv(+k);
+            }
+            const lits = entries.map(([k, v]) => getClauseLit(+k, v));
+            let acc = lits[0];
+            for (let i = 1; i < lits.length - 1; i++) {
+              const nb = addNor(acc, lits[i], col);
+              acc = addNor(nb, nb, col);
+            }
+            return addNor(acc, lits[lits.length - 1], col);
+          });
+          if (sBars.length === 1) {
+            finalOut = addNor(sBars[0], sBars[0], '#facc15');
+          } else {
+            let acc = addNor(sBars[0], sBars[1], '#facc15');
+            for (let i = 2; i < sBars.length; i++) {
+              const accBar = addNor(acc, acc, '#facc15');
+              acc = addNor(accBar, sBars[i], '#facc15');
+            }
+            finalOut = acc;
+          }
+        }
+      } else {
+        const needInv = new Set();
+        terms.forEach(t => Object.entries(t).forEach(([k, v]) => { if (v === 0) needInv.add(+k); }));
+        const litNode = {};
+        for (let i = 0; i < nVars; i++) litNode[`${i}:1`] = `SW_${i}`;
+        if (needInv.size) {
+          const invIc = allocIc('7404');
+          const invGates = [[1, 2], [3, 4], [5, 6], [9, 8], [11, 10], [13, 12]];
+          let gi = 0;
+          [...needInv].sort().forEach(v => {
+            const [pIn, pOut] = invGates[gi++];
+            addW(`SW_${v}`, pinHole(invIc, pIn), swCols[v % 4]);
+            litNode[`${v}:0`] = pinHole(invIc, pOut);
+          });
+        }
+        const addAnd = makePool('7408', stdGatePins);
+        const addOr = makePool('7432', stdGatePins);
+        const prodOuts = terms.map((t, ti) => {
+          const lits = Object.entries(t).map(([k, v]) => litNode[`${k}:${v}`]);
+          let acc = lits[0];
+          for (let i = 1; i < lits.length; i++) acc = addAnd(acc, lits[i], termCols[ti % 4]);
+          return acc;
+        });
+        finalOut = prodOuts[0];
+        for (let i = 1; i < prodOuts.length; i++) finalOut = addOr(finalOut, prodOuts[i], '#facc15');
+      }
+      addW(finalOut, 'LED_0', '#f1f5f9');
+    } catch (err) {
+      renderIcs(); runSimulation(); refreshSuiteSummary();
+      showToast(err.message, 'err');
+      return;
+    }
+
+    const truthExpr = terms.map(t => {
+      const ks = Object.keys(t).map(Number);
+      if (!ks.length) return '1';
+      const inner = ks.map(k => (t[k] ? `B${k}` : `!B${k}`)).join(' & ');
+      return ks.length > 1 ? `(${inner})` : inner;
+    }).join(' | ');
+    setTruthCheck(truthExpr);
+
+    const modeTag = gateMode === 'nand' ? 'NAND-only (7400)' : (gateMode === 'nor' ? 'NOR-only (7402)' : 'SOP');
     renderIcs(); runSimulation(); renderInspector(); refreshSuiteSummary();
-    document.getElementById('ttInputs').value = Array.from({ length: nVars }, (_, i) => i).join(',');
-    document.getElementById('ttOutputs').value = '0';
-    showToast(`Auto-wired ${state.ics.length} ICs for F = ${document.getElementById('kmapSopOut').textContent.slice(4)}! Test in Truth Table!`, 'ok');
+    showToast(`Auto-wired ${state.ics.length} ICs [${modeTag}] for ${document.getElementById('kmapSopOut').textContent}! Verify in Truth tab!`, 'ok');
   }
 
   // ---- ANALOG E12 CIRCUIT DESIGNER ----
@@ -13692,7 +14067,11 @@
       ].forEach(w => state.wires.push({ id: genId('w'), ...w }));
       state.powerOn = true;
       OSC.probes.ch1 = 'BB0:c:12'; OSC.probes.ch2 = 'BB0:d:11'; OSC.probes.gnd = 'GND_0';
-      oscSyncControlsUi(); renderIcs(); runSimulation(); refreshSuiteSummary(); populateSuiteNodeSelects();
+      const wantT = (2.5 / d.actF) / 10;
+      const ti = OSC_T_STEPS.findIndex(t => t >= wantT);
+      OSC.tIdx = ti >= 0 ? ti : OSC_T_STEPS.length - 1;
+      OSC.trig.src = 'ch1'; OSC.trig.level = 2.0; OSC.trig.mode = 'AUTO';
+      oscSyncProbeRings(); oscSyncControlsUi(); renderIcs(); runSimulation(); refreshSuiteSummary(); populateSuiteNodeSelects();
       showToast(`Built NE555 Astable (${suiteFmtFreq(d.actF)}, ${d.actD.toFixed(0)}% duty)!`, 'ok');
     }
   }
@@ -13801,11 +14180,20 @@
     const ic = state.ics.find(x => x.id === state.selectedIcId);
     if (!ic) { showToast('Select an IC first (Pan/Probe mode), then press Ctrl+D', 'info'); return; }
     const def = IC_LIBRARY[ic.type];
-    const span = def.pkg === 'sip' ? def.pins : def.pins / 2;
-    const nextRow = Math.min(BB_ROWS - span + 1, ic.row + span + 2);
+    const isSip = def.pkg === 'sip', span = isSip ? def.pins : def.pins / 2;
+    const candidates = [ic.row + span + 2, ic.row - span - 2];
+    for (let r = 1; r <= BB_ROWS - span + 1; r++) candidates.push(r);
+    let target = null;
+    for (let bOff = 0; bOff < BB_COUNT && !target; bOff++) {
+      const b = (ic.board + bOff) % BB_COUNT;
+      for (const r of candidates) {
+        if (isIcPlacementValid(b, r, def.pins, ic.side, isSip)) { target = { board: b, row: r }; break; }
+      }
+    }
+    if (!target) { showToast('No free breadboard space to duplicate this IC', 'err'); return; }
     pushUndo();
     const copy = {
-      id: genId('ic'), type: ic.type, board: ic.board, row: nextRow === ic.row ? Math.max(1, ic.row - span - 2) : nextRow,
+      id: genId('ic'), type: ic.type, board: target.board, row: target.row,
       side: ic.side, ...(typeof ic.wiper === 'number' ? { wiper: ic.wiper } : {}), count: 0, lastStableClk: 0, seenClk: 0
     };
     state.ics.push(copy);
@@ -13861,6 +14249,11 @@
     document.getElementById('btnKmapApply')?.addEventListener('click', parseKmapMins);
     document.getElementById('btnKmapClear')?.addEventListener('click', () => { KMAP.cells.fill(0); document.getElementById('kmapMinterms').value = ''; renderKmapUi(); });
     document.getElementById('btnKmapBuild')?.addEventListener('click', buildKmapOnBoard);
+    document.getElementById('btnKmapParseEq')?.addEventListener('click', () => applyKmapEquation(false));
+    document.getElementById('btnKmapBuildEq')?.addEventListener('click', () => applyKmapEquation(true));
+    document.getElementById('kmapExpr')?.addEventListener('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); applyKmapEquation(false); }
+    });
     parseKmapMins();
 
     const syncAnaInputs = () => {
@@ -14051,9 +14444,11 @@
         showToast('Restored your last session (v3 full testbench)', 'ok');
       }
       focusRegion('fit', false);
+    }).finally(() => {
+      autosaveReady = true;
     });
     // Event-driven debounced autosave (replaces 2s idle polling) + flush on pagehide/hidden
-    ['oscPanel', 'sfgPanel', 'psuPanel', 'dmmBox'].forEach(pid => {
+    ['oscPanel', 'sfgPanel', 'psuPanel', 'labDock'].forEach(pid => {
       const el = document.getElementById(pid);
       if (el) { el.addEventListener('click', scheduleAutosave); el.addEventListener('change', scheduleAutosave); el.addEventListener('input', scheduleAutosave); }
     });
@@ -14066,9 +14461,10 @@
     focusRegion('fit', false);
     // Register Offline PWA Service Worker cleanly when hosted over HTTP/HTTPS + auto-reload on SW update
     if ('serviceWorker' in navigator && (location.protocol === 'http:' || location.protocol === 'https:')) {
+      const hadController = !!navigator.serviceWorker.controller;
       let swReloading = false;
       navigator.serviceWorker.addEventListener('controllerchange', () => {
-        if (swReloading) return;
+        if (!hadController || swReloading) return;
         swReloading = true;
         showToast('Updated to latest Trainer Lab build — reloading…', 'ok');
         setTimeout(() => location.reload(), 300);
