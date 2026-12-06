@@ -7145,6 +7145,52 @@ input[type="range"]::-moz-range-thumb {
   user-select:text;
   -webkit-user-select:text
 }
+.lc-panel {
+  background:#11141b;
+  border:1px solid #2c3444;
+  border-top:2.5px solid #22c55e;
+  border-radius:4px;
+  padding:7px 9px;
+  display:flex;
+  flex-direction:column;
+  gap:6px;
+  margin-top:6px
+}
+.lc-panel.tt-lc {
+  display:none;
+  margin-top:0
+}
+.lc-panel.tt-lc.open {
+  display:flex
+}
+.lc-hdr {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:6px;
+  flex-wrap:wrap
+}
+.lc-panel.collapsed .lc-body {
+  display:none
+}
+.lc-stage {
+  width:100%;
+  max-height:360px;
+  overflow:auto;
+  background:#0a0d12;
+  border:1px solid #242b38;
+  border-radius:3px;
+  padding:6px
+}
+.lc-stage.light-paper {
+  background:#ffffff
+}
+.lc-stage svg {
+  display:block;
+  max-width:100%;
+  height:auto;
+  margin:0 auto
+}
 /* --- v5.5 Pro EDA Schematic Viewer & Universal Share Hub --- */
 .schem-toolbar {
   display:flex;
@@ -8661,6 +8707,33 @@ input[type="range"]::-moz-range-thumb {
             </div>
             <div class="eq-cards" id="ttEqCards"></div>
           </div>
+          <div class="lc-panel tt-lc" id="ttLogicCktPanel">
+            <div class="lc-hdr">
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                <b style="font-size:11.5px;color:#4ade80;">⚡ Logic Circuit Diagram (IEEE/ANSI Gates)</b>
+                <select id="ttLcOutSel" style="background:#131518;color:#7dd3fc;border:1px solid #008fd5;border-radius:3px;padding:2px 6px;font-size:10.5px;"></select>
+                <select id="ttLcModeSel" style="background:#131518;color:#e2e8f0;border:1px solid #323740;border-radius:3px;padding:2px 6px;font-size:10.5px;">
+                  <option value="sop" selected>SOP (AND–OR–NOT)</option>
+                  <option value="pos">POS (OR–AND–NOT)</option>
+                  <option value="nand">NAND-Only (7400)</option>
+                  <option value="nor">NOR-Only (7402)</option>
+                </select>
+                <label style="font-size:10.5px;color:#cbd5e1;display:inline-flex;align-items:center;gap:3px;cursor:pointer;">
+                  <input type="checkbox" id="ttLcLight" /> Light
+                </label>
+              </div>
+              <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;">
+                <button type="button" class="btn" id="btnTtLcKmap" style="height:22px;font-size:10px;padding:0 7px;">⊞ K-Map</button>
+                <button type="button" class="btn" id="btnTtLcSvg" style="height:22px;font-size:10px;padding:0 6px;">SVG</button>
+                <button type="button" class="btn" id="btnTtLcPng" style="height:22px;font-size:10px;padding:0 6px;">PNG</button>
+                <button type="button" class="btn share-btn" id="btnTtLcShare" style="height:22px;font-size:10px;padding:0 7px;">Share</button>
+                <button type="button" class="btn" id="ttLcToggleBtn" style="height:22px;font-size:10px;padding:0 6px;" title="Collapse / Expand Logic Circuit">▾</button>
+              </div>
+            </div>
+            <div class="lc-body">
+              <div class="lc-stage" id="ttLogicCktHost"></div>
+            </div>
+          </div>
           <div class="suite-table-wrap" id="ttTableWrap"><div style="padding:18px;color:#64748b;text-align:center;font-size:12px;">No truth table captured yet. Load a 2-Bit ALU, XOR, or your own circuit and press Sweep!</div></div>
         </div>
         <div class="suite-pane" id="stab_logic">
@@ -8898,6 +8971,31 @@ input[type="range"]::-moz-range-thumb {
                     </select>
                   </div>
                   <div style="display:flex;gap:5px;margin-top:2px;"><button class="btn active" id="btnKmapBuild" style="flex:1;">Auto-Wire on Board</button><button class="btn share-btn" id="btnShareKmap">Share</button></div>
+                </div>
+              </div>
+              <div class="lc-panel" id="kmapLogicCktPanel">
+                <div class="lc-hdr">
+                  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                    <b style="font-size:11.5px;color:#4ade80;">⚡ Logic Circuit Tab (IEEE/ANSI Gates)</b>
+                    <select id="kmLcModeSel" style="background:#131518;color:#e2e8f0;border:1px solid #323740;border-radius:3px;padding:2px 6px;font-size:10.5px;">
+                      <option value="sop" selected>SOP (AND–OR–NOT)</option>
+                      <option value="pos">POS (OR–AND–NOT)</option>
+                      <option value="nand">NAND-Only (7400)</option>
+                      <option value="nor">NOR-Only (7402)</option>
+                    </select>
+                    <label style="font-size:10.5px;color:#cbd5e1;display:inline-flex;align-items:center;gap:3px;cursor:pointer;">
+                      <input type="checkbox" id="kmLcLight" /> Light
+                    </label>
+                  </div>
+                  <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;">
+                    <button type="button" class="btn" id="btnKmLcSvg" style="height:22px;font-size:10px;padding:0 6px;">SVG</button>
+                    <button type="button" class="btn" id="btnKmLcPng" style="height:22px;font-size:10px;padding:0 6px;">PNG</button>
+                    <button type="button" class="btn share-btn" id="btnKmLcShare" style="height:22px;font-size:10px;padding:0 7px;">Share</button>
+                    <button type="button" class="btn" id="kmLcToggleBtn" style="height:22px;font-size:10px;padding:0 6px;" title="Collapse / Expand Logic Circuit">▾</button>
+                  </div>
+                </div>
+                <div class="lc-body">
+                  <div class="lc-stage" id="kmapLogicCktHost"></div>
                 </div>
               </div>
             </div>
@@ -20912,7 +21010,7 @@ function draw(ctx, gfx, hw, t) {
       return {
         sop: $$formatEqTerms(sTerms, letters, !1), pos: $$formatEqTerms(pTerms, letters, !0),
         sopSw: $$formatEqTerms(sTerms, sws, !1), posSw: $$formatEqTerms(pTerms, sws, !0),
-        mins, dcs, termCount: sTerms.length, litCount: lits, cells: cells.slice()
+        mins, dcs, termCount: sTerms.length, litCount: lits, cells: cells.slice(), sopTerms: sTerms, posTerms: pTerms
       };
     }
     const sopRes = Uo(k, cells);
@@ -20924,7 +21022,7 @@ function draw(ctx, gfx, hw, t) {
       pos: $$formatEqTerms(posRes.terms, letters, !0),
       sopSw: $$formatEqTerms(sopRes.terms, sws, !1),
       posSw: $$formatEqTerms(posRes.terms, sws, !0),
-      mins, dcs, termCount: sopRes.terms.length, litCount: lits, cells: cells.slice()
+      mins, dcs, termCount: sopRes.terms.length, litCount: lits, cells: cells.slice(), sopTerms: sopRes.terms, posTerms: posRes.terms
     };
   }
   function $$loadExtractedToKmap(outIdx, switchTab = !0) {
@@ -20936,6 +21034,8 @@ function draw(ctx, gfx, hw, t) {
       return;
     }
     Go.vars = k;
+    Go.outName = eq.name;
+    Go.varSubs = tr.inputs.map(sw => "B"+sw);
     Go.cells = new Array(128).fill(0);
     for (let m = 0; m < (1 << k); m++) Go.cells[m] = eq.cells[m] || 0;
     const kv = $$d("kmapVars");
@@ -20975,6 +21075,7 @@ function draw(ctx, gfx, hw, t) {
           <span class="eq-meta">${eq.mins.length}/${1 << k} ones • ${eq.termCount} terms • ${eq.litCount} lits</span>
           <span style="display:flex;gap:4px;">
             <button type="button" class="btn" data-eq-copy="${idx}" style="height:22px;font-size:10px;padding:0 6px;">Copy</button>
+            <button type="button" class="btn" data-eq-lc="${idx}" style="height:22px;font-size:10px;padding:0 6px;border-color:#22c55e;color:#86efac;" title="View IEEE/ANSI Gate-Level Logic Circuit">⚡ Logic Ckt</button>
             ${k >= 2 && k <= 7 ? `<button type="button" class="btn active" data-eq-kmap="${idx}" style="height:22px;font-size:10px;padding:0 7px;">⊞ K-Map</button>`: ""}
           </span>
         </div>
@@ -20984,6 +21085,7 @@ function draw(ctx, gfx, hw, t) {
       </div>`;
     }).join("");
     cards.querySelectorAll("[data-eq-kmap]").forEach(b => b.addEventListener("click", () => $$loadExtractedToKmap(+b.dataset.eqKmap, !0)));
+    cards.querySelectorAll("[data-eq-lc]").forEach(b => b.addEventListener("click", () => "function" == typeof $$renderTruthLogicCkt && $$renderTruthLogicCkt(+b.dataset.eqLc, !0)));
     cards.querySelectorAll("[data-eq-copy]").forEach(b => b.addEventListener("click", () =>  {
       const eq = tr.equations[+b.dataset.eqCopy];
       if (!eq) return;
@@ -20995,6 +21097,11 @@ function draw(ctx, gfx, hw, t) {
       kSel.innerHTML = tr.equations.map((eq, idx) => `<option value="${idx}">${Hn(eq.name)} (${eq.mins.length} minterms)</option>`).join("");
       kSel.style.display = tr.equations.length ? "": "none";
     }
+    const tLcSel = $$d("ttLcOutSel");
+    if (tLcSel) {
+      tLcSel.innerHTML = tr.equations.map((eq, idx) => `<option value="${idx}">${Hn(eq.name)} (${eq.mins.length} minterms)</option>`).join("");
+    }
+    "function" == typeof $$renderTruthLogicCkt && $$renderTruthLogicCkt(0, !1);
   }
   function $$detectTruthOutputs() {
     const raw = String($$d("ttOutputs").value || "").trim(), outs = [];
@@ -23466,6 +23573,352 @@ function draw(ctx, gfx, hw, t) {
     if ("practice" === $$bg.mode) $$bgCheckPractice(!0);
     $$bgApplyVisuals();
   };
+
+  // ==========================================================================
+  // [v5.14] GATE-LEVEL LOGIC CIRCUIT DIAGRAM ENGINE (SOP / POS / NAND / NOR)
+  // Renders textbook IEEE/ANSI gate diagrams directly below K-Map & in Truth!
+  // ==========================================================================
+  const $$lcState = {
+    kmMode: "sop", kmLight: !1, kmCollapsed: !1,
+    ttIdx: 0, ttMode: "sop", ttLight: !1, ttCollapsed: !1
+  };
+  function $$buildLogicCktSvg(opts) {
+    const varNames = opts.varNames || ["A", "B", "C"];
+    const varSubs = opts.varSubs || null;
+    const outName = opts.outName || "F";
+    const mode = opts.mode || "sop"; // "sop" | "pos" | "nand" | "nor"
+    const light = !!opts.light;
+    const svgId = opts.svgId || "logicCktSvg";
+    const sopTerms = Array.isArray(opts.sopTerms) ? opts.sopTerms: [];
+    const posTerms = Array.isArray(opts.posTerms) ? opts.posTerms: [];
+
+    const T = light ? {
+      bg: "#ffffff", grid: "rgba(15,23,42,0.05)", hdrBg: "#f1f5f9", hdrLn: "#cbd5e1", hdrTxt: "#0f172a",
+      wire: "#334155", gateBg: "#f8fafc", gateStroke: "#1e293b", txt: "#0f172a", sub: "#475569",
+      invStroke: "#7c3aed", andStroke: "#0369a1", orStroke: "#15803d", outStroke: "#b45309",
+      pal: ["#0369a1", "#15803d", "#b45309", "#7e22ce", "#be123c", "#0f766e", "#1d4ed8"]
+    }: {
+      bg: "#0a0d12", grid: "rgba(148,163,184,0.05)", hdrBg: "#131720", hdrLn: "#28303d", hdrTxt: "#e6e8ec",
+      wire: "#94a3b8", gateBg: "#161d2b", gateStroke: "#64748b", txt: "#f8fafc", sub: "#94a3b8",
+      invStroke: "#c084fc", andStroke: "#38bdf8", orStroke: "#4ade80", outStroke: "#facc15",
+      pal: ["#38bdf8", "#4ade80", "#facc15", "#fb923c", "#c084fc", "#f472b6", "#2dd4bf"]
+    };
+    const FONT = "Consolas, Menlo, 'DejaVu Sans Mono', monospace";
+    const tx = (x, y, str, sz, wt, fill, anc = "start") =>
+      `<text x="${Number(x).toFixed(1)}" y="${Number(y).toFixed(1)}" text-anchor="${anc}" font-family="${FONT}" font-size="${sz}" font-weight="${wt}" fill="${fill}">${Hn(str)}</text>`;
+
+    // Normalize terms according to mode:
+    // SOP/NAND use sopTerms (bit=1 -> true, bit=0 -> complement)
+    // POS/NOR  use posTerms (bit=0 -> true, bit=1 -> complement)
+    const usePosForm = "pos" === mode || "nor" === mode;
+    const rawTerms = usePosForm ? posTerms: sopTerms;
+    const isConst0 = usePosForm ? (1 === rawTerms.length && !Object.keys(rawTerms[0]).length): (0 === rawTerms.length);
+    const isConst1 = usePosForm ? (0 === rawTerms.length): (1 === rawTerms.length && !Object.keys(rawTerms[0]).length);
+
+    // Format expression label
+    const eqStr = isConst0 ? "0": isConst1 ? "1": usePosForm
+      ? rawTerms.map(mp => "("+Object.keys(mp).map(Number).sort((a, b) => a-b).map(v => varNames[v]+(mp[v] ? "'": "")).join("+")+")").join("·")
+      : rawTerms.map(mp => Object.keys(mp).map(Number).sort((a, b) => a-b).map(v => varNames[v]+(mp[v] ? "": "'")).join("")).join(" + ");
+
+    const modeTitle = "sop" === mode ? "SOP (AND–OR–NOT)": "pos" === mode ? "POS (OR–AND–NOT)": "nand" === mode ? "NAND-ONLY (7400)": "NOR-ONLY (7402)";
+
+    // Handle constant 0 / 1 cleanly
+    if (isConst0 || isConst1) {
+      const W0 = 560, H0 = 136, colC = isConst1 ? "#ef4444": "#64748b";
+      let body = `<rect width="${W0}" height="${H0}" fill="${T.bg}" rx="4"/>`;
+      body += `<rect x="0" y="0" width="${W0}" height="32" fill="${T.hdrBg}"/><line x1="0" y1="32" x2="${W0}" y2="32" stroke="${T.hdrLn}" stroke-width="1"/>`;
+      body += tx(12, 20, `LOGIC CIRCUIT [${modeTitle}] — ${outName} = ${eqStr} (Constant)`, 11, 800, T.hdrTxt);
+      body += `<rect x="44" y="64" width="108" height="34" rx="5" fill="${T.gateBg}" stroke="${colC}" stroke-width="1.8"/>`;
+      body += tx(98, 85, isConst1 ? "LOGIC 1 (+5V)": "LOGIC 0 (GND)", 10.5, 800, colC, "middle");
+      body += `<line x1="152" y1="81" x2="404" y2="81" stroke="${colC}" stroke-width="2.2"/>`;
+      body += `<circle cx="404" cy="81" r="3.5" fill="${colC}"/>`;
+      body += `<rect x="408" y="64" width="108" height="34" rx="5" fill="${T.gateBg}" stroke="${T.outStroke}" stroke-width="1.8"/>`;
+      body += tx(462, 85, `${outName} = ${eqStr}`, 11, 800, T.outStroke, "middle");
+      return `<svg id="${svgId}" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W0} ${H0}" width="${W0}" height="${H0}" data-nat-w="${W0}" data-nat-h="${H0}">${body}</svg>`;
+    }
+
+    // Build normalized Stage-1 feed lists: each term -> [{ v, pol }] where pol=1 means true rail, pol=0 means inverted rail
+    const normTerms = rawTerms.map(mp => {
+      const ks = Object.keys(mp).map(Number).sort((a, b) => a-b);
+      return ks.map(v => ({ v, pol: usePosForm ? (mp[v] ? 0: 1): (mp[v] ? 1: 0) }));
+    });
+    const mCount = normTerms.length;
+
+    // Determine which literal rails are needed
+    // Note: in NAND/NOR mode with mCount >= 2, a 1-literal term feeds its COMPLEMENT into the final NAND/NOR gate!
+    const needTrue = new Set(), needInv = new Set(), usedVars = new Set();
+    const s1Items = normTerms.map((lits, idx) => {
+      if (1 === lits.length) {
+        const lt0 = lits[0];
+        usedVars.add(lt0.v);
+        const effPol = (("nand" === mode || "nor" === mode) && mCount >= 2) ? (1-lt0.pol): lt0.pol;
+        effPol ? needTrue.add(lt0.v): needInv.add(lt0.v);
+        return { kind: "wire", v: lt0.v, pol: effPol, idx };
+      }
+      lits.forEach(lt0 => {
+        usedVars.add(lt0.v);
+        lt0.pol ? needTrue.add(lt0.v): needInv.add(lt0.v);
+      });
+      const gType = "sop" === mode ? "AND": "pos" === mode ? "OR": "nand" === mode ? "NAND": "NOR";
+      return { kind: "gate", gType, lits, idx };
+    });
+    const activeVars = [...usedVars].sort((a, b) => a-b);
+
+    // Draw IEEE Gate Helper (returns { svg, outX, outY, inPts })
+    const drawGate = (gType, x, y, w, h, nIn, strokeCol, lbl) => {
+      const isInv = "NOT" === gType || "NAND" === gType || "NOR" === gType;
+      const isOr = "OR" === gType || "NOR" === gType;
+      const bubR = 4.2, cy = y+h/2;
+      let s = "";
+      if ("NOT" === gType) {
+        s += `<polygon points="${x},${y} ${x+w},${cy} ${x},${y+h}" fill="${T.gateBg}" stroke="${strokeCol}" stroke-width="1.8" stroke-linejoin="round"/>`;
+        s += `<circle cx="${x+w+bubR}" cy="${cy}" r="${bubR}" fill="${T.bg}" stroke="${strokeCol}" stroke-width="1.8"/>`;
+        return { svg: s, outX: x+w+2*bubR, outY: cy, inPts: [{ x, y: cy }] };
+      }
+      if (isOr) {
+        const bx = x+w*0.24;
+        s += `<path d="M ${x} ${y} Q ${x+w*0.64} ${y} ${x+w} ${cy} Q ${x+w*0.64} ${y+h} ${x} ${y+h} Q ${bx} ${cy} ${x} ${y} Z" fill="${T.gateBg}" stroke="${strokeCol}" stroke-width="1.8" stroke-linejoin="round"/>`;
+      } else {
+        const rx = Math.min(w*0.52, h*0.5), flatX = x+w-rx;
+        s += `<path d="M ${x} ${y} L ${flatX} ${y} A ${rx} ${h/2} 0 0 1 ${flatX} ${y+h} L ${x} ${y+h} Z" fill="${T.gateBg}" stroke="${strokeCol}" stroke-width="1.8" stroke-linejoin="round"/>`;
+      }
+      if (isInv) {
+        s += `<circle cx="${x+w+bubR}" cy="${cy}" r="${bubR}" fill="${T.bg}" stroke="${strokeCol}" stroke-width="1.8"/>`;
+      }
+      if (lbl) s += tx(x+w*(isOr ? 0.48: 0.44), cy+3.2, lbl, 8.5, 800, strokeCol, "middle");
+      const inPts = [];
+      for (let i = 0; i < nIn; i++) {
+        const f0 = 1 === nIn ? 0.5: (i+0.5)/nIn;
+        const py = y+f0*h;
+        // Exact quadratic bezier X on concave OR back: x + 2*f*(1-f)*0.24*w
+        const px = isOr ? x+2*f0*(1-f0)*0.24*w: x;
+        inPts.push({ x: px, y: py });
+      }
+      return { svg: s, outX: x+w+(isInv ? 2*bubR: 0), outY: cy, inPts };
+    };
+
+    // Layout geometry
+    const railXTrue = new Map(), railXInv = new Map();
+    const hasAnyInv = needInv.size > 0;
+    let rxCursor = 34;
+    activeVars.forEach(v => {
+      railXTrue.set(v, rxCursor);
+      if (needInv.has(v)) {
+        railXInv.set(v, rxCursor+24);
+        rxCursor += 56;
+      } else {
+        rxCursor += 38;
+      }
+    });
+    const stage1X = Math.max(150, rxCursor+36);
+    const gateW1 = 56;
+    const invRowY = 66;
+    const topBodyY = hasAnyInv ? 116: 74;
+
+    // Position Stage-1 rows
+    let curY = topBodyY;
+    const s1Boxes = s1Items.map(item => {
+      const gh = "gate" === item.kind ? Math.max(36, item.lits.length*13+12): 24;
+      const box = { item, y: curY, h: gh, cy: curY+gh/2 };
+      curY += gh+16;
+      return box;
+    });
+    const bodyBotY = Math.max(topBodyY+64, curY+8);
+
+    // Stage 2 gate requirement
+    const needStage2 = mCount >= 2 || (1 === mCount && "gate" === s1Items[0].kind && ("nand" === mode || "nor" === mode));
+    const routeW = needStage2 ? Math.max(46, mCount*11+28): 32;
+    const stage2X = stage1X+gateW1+14+routeW;
+    const gateW2 = needStage2 ? 64: 0;
+    const outPillX = stage2X+(needStage2 ? gateW2+38: 16);
+    const totalW = Math.max(580, outPillX+134);
+    const totalH = Math.max(210, bodyBotY+18);
+
+    let svg = `<rect width="${totalW}" height="${totalH}" fill="${T.bg}" rx="4"/>`;
+    for (let x = 24; x < totalW; x += 24) svg += `<line x1="${x}" y1="32" x2="${x}" y2="${totalH}" stroke="${T.grid}" stroke-width="1"/>`;
+    for (let y = 32; y < totalH; y += 24) svg += `<line x1="0" y1="${y}" x2="${totalW}" y2="${y}" stroke="${T.grid}" stroke-width="1"/>`;
+
+    // Count gates for header summary
+    const nStage1Gates = s1Items.filter(x => "gate" === x.kind).length;
+    const nInvs = needInv.size + (1 === mCount && needStage2 ? 1: 0);
+    const nStage2Gates = mCount >= 2 ? 1: 0;
+    const sumTag = `${nStage1Gates+nStage2Gates} gate${1 === nStage1Gates+nStage2Gates ? "": "s"}${nInvs ? ` • ${nInvs} inv`: ""}`;
+    svg += `<rect x="0" y="0" width="${totalW}" height="32" fill="${T.hdrBg}"/><line x1="0" y1="32" x2="${totalW}" y2="32" stroke="${T.hdrLn}" stroke-width="1"/>`;
+    const eqClip = eqStr.length > 52 ? eqStr.slice(0, 50)+"…": eqStr;
+    svg += tx(12, 20, `LOGIC CIRCUIT [${modeTitle}] • ${sumTag} • ${outName} = ${eqClip}`, 10.8, 800, T.hdrTxt);
+
+    // 1. Draw vertical input buses (true + optional inverted rail via NOT / tied NAND / tied NOR)
+    const railEndY = bodyBotY-12;
+    activeVars.forEach((v, vi) => {
+      const xT = railXTrue.get(v), col = T.pal[vi%T.pal.length];
+      const lbl = varNames[v] || ("X"+v), sub = varSubs && varSubs[v] ? `(${varSubs[v]})`: "";
+      svg += tx(xT, 48, lbl, 11.5, 900, col, "middle");
+      if (sub) svg += tx(xT, 58, sub, 8, 700, T.sub, "middle");
+      svg += `<line x1="${xT}" y1="62" x2="${xT}" y2="${railEndY}" stroke="${col}" stroke-width="1.8" stroke-opacity="0.9"/>`;
+      if (needInv.has(v)) {
+        const xI = railXInv.get(v);
+        const invY0 = invRowY+6;
+        // Tap from true rail -> small inverter -> vertical complemented rail
+        svg += `<circle cx="${xT}" cy="${invY0}" r="2.7" fill="${col}"/>`;
+        if ("nand" === mode || "nor" === mode) {
+          // Draw compact tied-input NAND/NOR inverter
+          const gI = drawGate("nand" === mode ? "NAND": "NOR", xI-10, invY0+8, 20, 18, 2, T.invStroke, "");
+          svg += `<polyline points="${xT},${invY0} ${xI-14},${invY0} ${xI-14},${gI.inPts[0].y} ${gI.inPts[0].x},${gI.inPts[0].y}" fill="none" stroke="${col}" stroke-width="1.3"/>`;
+          svg += `<polyline points="${xI-14},${gI.inPts[0].y} ${xI-14},${gI.inPts[1].y} ${gI.inPts[1].x},${gI.inPts[1].y}" fill="none" stroke="${col}" stroke-width="1.3"/>`;
+          svg += gI.svg;
+          svg += `<polyline points="${gI.outX},${gI.outY} ${xI+18},${gI.outY} ${xI+18},${invY0+34} ${xI},${invY0+34} ${xI},${railEndY}" fill="none" stroke="${col}" stroke-width="1.5" stroke-dasharray="5 3" stroke-opacity="0.82"/>`;
+        } else {
+          // Vertical downward IEEE NOT triangle directly on xI
+          const topT = invY0+8, botT = topT+18, bubY = botT+3.5;
+          svg += `<polyline points="${xT},${invY0} ${xI},${invY0} ${xI},${topT}" fill="none" stroke="${col}" stroke-width="1.4"/>`;
+          svg += `<polygon points="${xI-8},${topT} ${xI+8},${topT} ${xI},${botT}" fill="${T.gateBg}" stroke="${T.invStroke}" stroke-width="1.6"/>`;
+          svg += `<circle cx="${xI}" cy="${bubY}" r="3.2" fill="${T.bg}" stroke="${T.invStroke}" stroke-width="1.6"/>`;
+          svg += `<line x1="${xI}" y1="${bubY+3.2}" x2="${xI}" y2="${railEndY}" stroke="${col}" stroke-width="1.5" stroke-dasharray="5 3" stroke-opacity="0.82"/>`;
+        }
+        svg += tx(xI, 48, lbl+"'", 10.5, 800, T.invStroke, "middle");
+      }
+    });
+
+    // 2. Draw Stage 1 Gates & Rail Taps
+    const s1Outs = [];
+    s1Boxes.forEach((bx, bi) => {
+      const it0 = bx.item;
+      if ("wire" === it0.kind) {
+        const rx = it0.pol ? railXTrue.get(it0.v): railXInv.get(it0.v);
+        const col = T.pal[activeVars.indexOf(it0.v)%T.pal.length];
+        const endX = stage1X+gateW1+10;
+        svg += `<circle cx="${rx}" cy="${bx.cy}" r="2.8" fill="${col}"/>`;
+        svg += `<line x1="${rx}" y1="${bx.cy}" x2="${endX}" y2="${bx.cy}" stroke="${col}" stroke-width="1.8"/>`;
+        s1Outs.push({ x: endX, y: bx.cy, col });
+      } else {
+        const gCol = ("AND" === it0.gType || "NAND" === it0.gType) ? T.andStroke: T.orStroke;
+        const g = drawGate(it0.gType, stage1X, bx.y, gateW1, bx.h, it0.lits.length, gCol, it0.gType);
+        it0.lits.forEach((lt0, li) => {
+          const rx = lt0.pol ? railXTrue.get(lt0.v): railXInv.get(lt0.v);
+          const col = T.pal[activeVars.indexOf(lt0.v)%T.pal.length];
+          const pt = g.inPts[li];
+          svg += `<circle cx="${rx}" cy="${pt.y.toFixed(1)}" r="2.7" fill="${col}"/>`;
+          svg += `<line x1="${rx}" y1="${pt.y.toFixed(1)}" x2="${pt.x.toFixed(1)}" y2="${pt.y.toFixed(1)}" stroke="${col}" stroke-width="1.6"/>`;
+        });
+        svg += g.svg;
+        s1Outs.push({ x: g.outX, y: g.outY, col: T.pal[bi%T.pal.length] });
+      }
+    });
+
+    // 3. Draw Stage 2 Output Gate (or direct output wire)
+    let finalX = 0, finalY = 0;
+    if (!needStage2) {
+      const s0 = s1Outs[0];
+      svg += `<line x1="${s0.x}" y1="${s0.y}" x2="${outPillX-6}" y2="${s0.y}" stroke="${T.outStroke}" stroke-width="2.1"/>`;
+      finalX = outPillX-6; finalY = s0.y;
+    } else if (1 === mCount) {
+      // Single multi-input NAND/NOR term -> needs final tied NAND/NOR inverter
+      const s0 = s1Outs[0], invType = "nand" === mode ? "NAND": "NOR";
+      const g2 = drawGate(invType, stage2X, s0.y-20, gateW2-8, 40, 2, T.outStroke, invType);
+      const tx0 = stage2X-14;
+      svg += `<polyline points="${s0.x},${s0.y} ${tx0},${s0.y} ${tx0},${g2.inPts[0].y} ${g2.inPts[0].x},${g2.inPts[0].y}" fill="none" stroke="${s0.col}" stroke-width="1.8"/>`;
+      svg += `<polyline points="${tx0},${s0.y} ${tx0},${g2.inPts[1].y} ${g2.inPts[1].x},${g2.inPts[1].y}" fill="none" stroke="${s0.col}" stroke-width="1.8"/>`;
+      svg += `<circle cx="${tx0}" cy="${s0.y}" r="2.6" fill="${s0.col}"/>`;
+      svg += g2.svg;
+      svg += `<line x1="${g2.outX}" y1="${g2.outY}" x2="${outPillX-6}" y2="${g2.outY}" stroke="${T.outStroke}" stroke-width="2.1"/>`;
+      finalX = outPillX-6; finalY = g2.outY;
+    } else {
+      const g2Type = "sop" === mode ? "OR": "pos" === mode ? "AND": "nand" === mode ? "NAND": "NOR";
+      const g2Col = ("AND" === g2Type || "NAND" === g2Type) ? T.andStroke: T.orStroke;
+      const g2H = Math.max(46, Math.min(bodyBotY-topBodyY, mCount*16+16));
+      const midY = 0.5*(s1Outs[0].y + s1Outs[s1Outs.length-1].y);
+      const g2Y = Math.max(topBodyY, Math.min(bodyBotY-g2H-6, midY-g2H/2));
+      const g2 = drawGate(g2Type, stage2X, g2Y, gateW2, g2H, mCount, g2Col, g2Type);
+      const trackBase = stage1X+gateW1+22;
+      s1Outs.forEach((s0, idx) => {
+        const dst = g2.inPts[idx];
+        // Stagger vertical tracks symmetrically so outer lines never cross inner lines!
+        const rank = idx < mCount/2 ? idx: (mCount-1-idx);
+        const vx = trackBase + rank*10;
+        svg += `<polyline points="${s0.x.toFixed(1)},${s0.y.toFixed(1)} ${vx.toFixed(1)},${s0.y.toFixed(1)} ${vx.toFixed(1)},${dst.y.toFixed(1)} ${dst.x.toFixed(1)},${dst.y.toFixed(1)}" fill="none" stroke="${s0.col}" stroke-width="1.75"/>`;
+      });
+      svg += g2.svg;
+      svg += `<line x1="${g2.outX}" y1="${g2.outY}" x2="${outPillX-6}" y2="${g2.outY}" stroke="${T.outStroke}" stroke-width="2.2"/>`;
+      finalX = outPillX-6; finalY = g2.outY;
+    }
+
+    // 4. Output Terminal Pill
+    svg += `<circle cx="${finalX.toFixed(1)}" cy="${finalY.toFixed(1)}" r="3.4" fill="${T.outStroke}"/>`;
+    svg += `<rect x="${outPillX}" y="${(finalY-16).toFixed(1)}" width="118" height="32" rx="5" fill="${T.gateBg}" stroke="${T.outStroke}" stroke-width="1.8"/>`;
+    svg += tx(outPillX+59, finalY+4, outName, 12, 900, T.outStroke, "middle");
+
+    return `<svg id="${svgId}" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${totalW} ${totalH}" width="${totalW}" height="${totalH}" data-nat-w="${totalW}" data-nat-h="${totalH}">${svg}</svg>`;
+  }
+
+  function $$renderKmapLogicCkt() {
+    const host = $$d("kmapLogicCktHost"), panel = $$d("kmapLogicCktPanel");
+    if (!host || !panel) return;
+    panel.classList.toggle("collapsed", !!$$lcState.kmCollapsed);
+    const tog = $$d("kmLcToggleBtn");
+    tog && (tog.textContent = $$lcState.kmCollapsed ? "▸": "▾");
+    host.classList.toggle("light-paper", !!$$lcState.kmLight);
+    const k = Math.max(2, Math.min(7, Go.vars || 3));
+    const varNames = $$KM_VARS.slice(0, k);
+    const varSubs = Array.isArray(Go.varSubs) && Go.varSubs.length === k ? Go.varSubs: null;
+    host.innerHTML = $$buildLogicCktSvg({
+      varNames, varSubs, outName: Go.outName || "F",
+      sopTerms: Go.lastSopTerms || [], posTerms: Go.lastPosTerms || [],
+      mode: $$lcState.kmMode, light: $$lcState.kmLight, svgId: "kmapLogicCktSvg"
+    });
+  }
+
+  function $$renderTruthLogicCkt(outIdx = null, forceOpen = !1) {
+    const panel = $$d("ttLogicCktPanel"), host = $$d("ttLogicCktHost"), sel = $$d("ttLcOutSel");
+    const tr = Yn.lastTruth;
+    if (!panel || !host) return;
+    if (!tr || !tr.equations || !tr.equations.length) {
+      panel.classList.remove("open");
+      return;
+    }
+    if (null !== outIdx && Number.isFinite(outIdx)) $$lcState.ttIdx = Math.max(0, Math.min(tr.equations.length-1, outIdx));
+    else $$lcState.ttIdx = Math.max(0, Math.min(tr.equations.length-1, $$lcState.ttIdx || 0));
+    panel.classList.add("open");
+    if (forceOpen) $$lcState.ttCollapsed = !1;
+    panel.classList.toggle("collapsed", !!$$lcState.ttCollapsed);
+    const tog = $$d("ttLcToggleBtn");
+    tog && (tog.textContent = $$lcState.ttCollapsed ? "▸": "▾");
+    sel && (sel.value = String($$lcState.ttIdx));
+    host.classList.toggle("light-paper", !!$$lcState.ttLight);
+    const eq = tr.equations[$$lcState.ttIdx], k = tr.inputs.length;
+    const varNames = $$eqUseSwNames ? tr.inputs.map(sw => "B"+sw): $$KM_VARS.slice(0, k);
+    const varSubs = $$eqUseSwNames ? null: tr.inputs.map(sw => "B"+sw);
+    host.innerHTML = $$buildLogicCktSvg({
+      varNames, varSubs, outName: eq.name,
+      sopTerms: eq.sopTerms || [], posTerms: eq.posTerms || [],
+      mode: $$lcState.ttMode, light: $$lcState.ttLight, svgId: "ttLogicCktSvg"
+    });
+    if (forceOpen) panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+
+  async function $$exportLogicCkt(svgId, isLight, kind, titlePrefix) {
+    const sv = $$d(svgId);
+    if (!sv) return void U("Generate a logic circuit first", "err");
+    const bg = isLight ? "#ffffff": "#0a0d12";
+    if ("svg" === kind) {
+      $$downloadBlob(new Blob(['<?xml version="1.0" encoding="UTF-8"?>\n'+sv.outerHTML], { type: "image/svg+xml;charset=utf-8" }), "logic-circuit.svg");
+      U("Logic Circuit SVG downloaded", "ok");
+    } else if ("png" === kind) {
+      try {
+        const url = await $$svgToPngDataUrl(sv, bg);
+        $$downloadBlob(await $$dataUrlToBlob(url), "logic-circuit.png");
+        U("Logic Circuit PNG downloaded", "ok");
+      } catch (err) { U("Could not rasterize PNG — use SVG instead", "err"); }
+    } else {
+      const url = await $$svgToPngDataUrl(sv, bg);
+      await $$openShareHub({
+        title: titlePrefix || "Share Logic Circuit Diagram",
+        text: `${titlePrefix || "Logic Circuit Diagram"}\nMinimized SOP: ${$$d("kmapSopOut")?.textContent || ""}\nMinimized POS: ${$$d("kmapPosOut")?.textContent || ""}`,
+        imgDataUrl: url, imgName: "logic-circuit.png",
+        fileContent: '<?xml version="1.0" encoding="UTF-8"?>\n'+sv.outerHTML,
+        fileName: "logic-circuit.svg", fileMime: "image/svg+xml", fileLabel: "Download SVG"
+      });
+    }
+  }
 
   // ==========================================================================
   // [v5.11] INTERACTIVE FAULT GLOW (RED/AMBER BY INTENSITY) & FIX ADVISOR
@@ -26162,7 +26615,7 @@ function draw(ctx, gfx, hw, t) {
     const d = Uo(e, Go.cells.slice(0, 1 << e).map(v => 1 === v ? 0: 0 === v ? 1: 2));
     Go.lastPosTerms = d.terms;
     const u = "0" === d.sop ? "1": "1" === d.sop ? "0": d.terms.map(mp => "("+Object.keys(mp).map(k => $$KM_VARS[+k]+(mp[k] ? "'": "")).join("+")+")").join("·");
-    $$d("kmapSopOut").textContent = `F = ${r.sop}`, $$d("kmapPosOut").textContent = `F = ${u}`, $$d("kmapGroupsOut").textContent = r.groups.length ? `Groups (${r.groups.length}): ${r.groups.slice(0, 12).join(" ")}${r.groups.length > 12 ? " …": ""}`: "";
+    $$d("kmapSopOut").textContent = `F = ${r.sop}`, $$d("kmapPosOut").textContent = `F = ${u}`, $$d("kmapGroupsOut").textContent = r.groups.length ? `Groups (${r.groups.length}): ${r.groups.slice(0, 12).join(" ")}${r.groups.length > 12 ? " …": ""}`: "", "function" == typeof $$renderKmapLogicCkt && $$renderKmapLogicCkt();
   }
 
   /**
@@ -28570,6 +29023,28 @@ function draw(ctx, gfx, hw, t) {
         else if ("ArrowLeft" === ev.key) { ev.preventDefault(); $$bgStopPlay(); $$bgGo($$bg.idx-1); }
         else if (" " === ev.key && "watch" === $$bg.mode) { ev.preventDefault(); $$d("bgPlayBtn")?.click(); }
       });
+      // Wire Gate-Level Logic Circuit Tab controls (both Truth Table & below K-Map)
+      $$on("kmapGateMode", "change", ev =>  {
+        $$lcState.kmMode = ev.target.value;
+        const sel = $$d("kmLcModeSel");
+        sel && (sel.value = $$lcState.kmMode);
+        $$renderKmapLogicCkt();
+      });
+      $$on("kmapVars", "change", () => { Go.outName = "F"; Go.varSubs = null; });
+      $$on("kmLcModeSel", "change", ev => { $$lcState.kmMode = ev.target.value; $$renderKmapLogicCkt(); });
+      $$on("kmLcLight", "change", ev => { $$lcState.kmLight = ev.target.checked; $$renderKmapLogicCkt(); });
+      $$on("kmLcToggleBtn", "click", () => { $$lcState.kmCollapsed = !$$lcState.kmCollapsed; $$renderKmapLogicCkt(); });
+      $$on("btnKmLcSvg", "click", () => $$exportLogicCkt("kmapLogicCktSvg", $$lcState.kmLight, "svg", "K-Map Logic Circuit"));
+      $$on("btnKmLcPng", "click", () => $$exportLogicCkt("kmapLogicCktSvg", $$lcState.kmLight, "png", "K-Map Logic Circuit"));
+      $$on("btnKmLcShare", "click", () => $$exportLogicCkt("kmapLogicCktSvg", $$lcState.kmLight, "share", "Share K-Map Logic Circuit Diagram"));
+      $$on("ttLcOutSel", "change", ev => $$renderTruthLogicCkt(+ev.target.value, !0));
+      $$on("ttLcModeSel", "change", ev => { $$lcState.ttMode = ev.target.value; $$renderTruthLogicCkt(null, !1); });
+      $$on("ttLcLight", "change", ev => { $$lcState.ttLight = ev.target.checked; $$renderTruthLogicCkt(null, !1); });
+      $$on("ttLcToggleBtn", "click", () => { $$lcState.ttCollapsed = !$$lcState.ttCollapsed; $$renderTruthLogicCkt(null, !1); });
+      $$on("btnTtLcKmap", "click", () => $$loadExtractedToKmap($$lcState.ttIdx, !0));
+      $$on("btnTtLcSvg", "click", () => $$exportLogicCkt("ttLogicCktSvg", $$lcState.ttLight, "svg", "Truth Table Logic Circuit"));
+      $$on("btnTtLcPng", "click", () => $$exportLogicCkt("ttLogicCktSvg", $$lcState.ttLight, "png", "Truth Table Logic Circuit"));
+      $$on("btnTtLcShare", "click", () => $$exportLogicCkt("ttLogicCktSvg", $$lcState.ttLight, "share", "Share Extracted Logic Circuit Diagram"));
       const e = () =>  {
         Go.cells.fill(0);
         const e = (1 << Go.vars)-1;
