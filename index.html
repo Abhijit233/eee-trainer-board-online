@@ -407,8 +407,12 @@ body.tb-light .tb-308-res{background:#f1f5f9;border-color:#cbd5e1;color:#0f172a}
     border: none;
   }
   .sim-hdr { padding: 8px 10px; gap: 6px; }
-  .sim-hdr h3 { font-size: 13px; flex: 1 1 auto; }
+  .sim-hdr h3 { font-size: 12.5px; flex: 1 1 100%; }
+  .sim-hdr-actions { width: 100%; justify-content: flex-end; gap: 4px; }
+  .sim-hdr-actions .btn { height: 26px; padding: 0 7px; font-size: 11px; }
   .sim-badge, #simCircuitSummary { display: none; }
+  .sim-probe-banner { left: 8px; right: 8px; top: 8px; transform: none; padding: 7px 9px; gap: 6px; font-size: 11px; }
+  .sim-probe-banner .btn { height: 25px; padding: 0 7px; font-size: 11px; }
   .sim-tabs { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; padding: 6px 8px; }
   .sim-tab { flex-shrink: 0; padding: 5px 9px; font-size: 11px; }
   .sim-body { padding: 8px; gap: 8px; }
@@ -631,6 +635,84 @@ body.tb-light .tb-308-res{background:#f1f5f9;border-color:#cbd5e1;color:#0f172a}
   font-size: 11.5px;
 }
 
+.sim-v-btn {
+  border-color: rgba(34, 211, 238, 0.55) !important;
+  color: #67e8f9 !important;
+  background: rgba(34, 211, 238, 0.14) !important;
+}
+.sim-v-btn:hover { background: rgba(34, 211, 238, 0.25) !important; }
+.sim-i-btn {
+  border-color: rgba(245, 158, 11, 0.55) !important;
+  color: #fcd34d !important;
+  background: rgba(245, 158, 11, 0.14) !important;
+}
+.sim-i-btn:hover { background: rgba(245, 158, 11, 0.25) !important; }
+
+.sim-probe-chips {
+  display: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 8px;
+  background: #0f172a;
+  border: 1px solid #243044;
+  border-radius: 8px;
+  font-size: 11px;
+}
+.sim-probe-chips.open { display: flex; }
+.sim-pchip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #1e293b;
+  border: 1px solid #334155;
+  color: #e2e8f0;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 11px;
+  font-weight: 700;
+}
+.sim-pchip-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.sim-pchip-x {
+  border: 0;
+  background: transparent;
+  color: #94a3b8;
+  cursor: pointer;
+  padding: 0 2px;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1;
+}
+.sim-pchip-x:hover { color: #f87171; }
+
+.sim-probe-banner {
+  position: fixed;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 160;
+  display: none;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.96);
+  border: 1.5px solid #22d3ee;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.65);
+  color: #f8fafc;
+  font-size: 12px;
+  max-width: calc(100vw - 16px);
+}
+.sim-probe-banner.open { display: flex; }
+.sim-probe-banner.mode-i { border-color: #f59e0b; }
+
 .sim-mc-banner {
   display: none;
   align-items: center;
@@ -745,6 +827,29 @@ body.tb-light .sim-tbl th {
 body.tb-light .sim-tbl td {
   color: #0f172a;
   border-bottom-color: #e2e8f0;
+}
+body.tb-light .sim-v-btn {
+  background: rgba(8, 145, 178, 0.12) !important;
+  border-color: #0891b2 !important;
+  color: #155e75 !important;
+}
+body.tb-light .sim-i-btn {
+  background: rgba(217, 119, 6, 0.12) !important;
+  border-color: #d97706 !important;
+  color: #92400e !important;
+}
+body.tb-light .sim-probe-chips,
+body.tb-light .sim-probe-banner {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+body.tb-light .sim-probe-banner { border-color: #0891b2; }
+body.tb-light .sim-probe-banner.mode-i { border-color: #d97706; }
+body.tb-light .sim-pchip {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  color: #0f172a;
 }
 body.tb-light .sim-cursor-readout {
   color: #0369a1;
@@ -8952,6 +9057,31 @@ window.__tbOnReady(function(TB){
     return TB.ro(Tr, Ti, br, bi);
   }
 
+  function resolvePlacedProbes(mode, traces, dsu, passives) {
+    const markers = window.__tbSimMarkers;
+    if (!markers || !dsu || !traces) return { voltage: [], current: [], all: [] };
+    const voltage = [];
+    const current = [];
+    if (Array.isArray(markers.voltage)) {
+      markers.voltage.forEach((m) => {
+        if (!m || !m.holeId) return;
+        const rt = dsu.find(TB.Q(m.holeId));
+        const cand = mode === "ac" ? `DB(V(${rt}))` : `V(${rt})`;
+        if (traces.has(cand) && !voltage.includes(cand)) voltage.push(cand);
+      });
+    }
+    if (Array.isArray(markers.current) && Array.isArray(passives)) {
+      markers.current.forEach((m) => {
+        if (!m || !m.wireId) return;
+        const p = passives.find((x) => x.w && x.w.id === m.wireId);
+        if (!p) return;
+        const cand = `I(${p.name})`;
+        if (traces.has(cand) && !current.includes(cand)) current.push(cand);
+      });
+    }
+    return { voltage, current, all: [...voltage, ...current] };
+  }
+
   function runBiasPoint(cfg = {}) {
     const info = inspectCircuit();
     const dsu = info.dsu;
@@ -9135,8 +9265,29 @@ window.__tbOnReady(function(TB){
         sensRows.sort((a, b) => Math.abs(b.pctPerPct) - Math.abs(a.pctPerPct));
       }
 
+      // Collect placed Voltage & Current probe readouts at .OP
+      const probedRows = [];
+      const markers = window.__tbSimMarkers;
+      if (markers) {
+        if (Array.isArray(markers.voltage)) {
+          markers.voltage.forEach((m) => {
+            if (!m || !m.holeId) return;
+            const rt = dsu.find(TB.Q(m.holeId));
+            probedRows.push({ kind: "V", label: m.label || `V(${rt})`, target: rt, valueStr: `${gv(rt).toFixed(4)} V` });
+          });
+        }
+        if (Array.isArray(markers.current)) {
+          markers.current.forEach((m) => {
+            if (!m || !m.wireId) return;
+            const p = info.passives.find((x) => x.w && x.w.id === m.wireId);
+            const br = p ? branchRows.find((b) => b.name === p.name) : null;
+            if (br) probedRows.push({ kind: "I", label: `I(${br.name})`, target: br.name, valueStr: `${TB.lt(br.i, "A")} (${TB.lt(br.pwr, "W")})` });
+          });
+        }
+      }
+
       // Refresh base physical DC map back to 27C via preservePhysicalDc
-      return { mode: "bias", tempC, dc, nodeRows, branchRows, deviceRows, tfResult, sensRows };
+      return { mode: "bias", tempC, dc, nodeRows, branchRows, deviceRows, tfResult, sensRows, probedRows };
     }));
   }
 
@@ -9489,10 +9640,15 @@ window.__tbOnReady(function(TB){
         traces.set(`I(${p.name})`, iArr);
       });
 
-      const defaultTraces = [];
-      if (TB.gt.probes.ch2 && traces.has(`V(${dsu.find(Q(TB.gt.probes.ch2))})`)) defaultTraces.push(`V(${dsu.find(Q(TB.gt.probes.ch2))})`);
-      if (TB.gt.probes.ch1 && traces.has(`V(${dsu.find(Q(TB.gt.probes.ch1))})`)) defaultTraces.push(`V(${dsu.find(Q(TB.gt.probes.ch1))})`);
-      if (!defaultTraces.length && unk.length) defaultTraces.push(`V(${unk[0]})`);
+      const probedTraces = resolvePlacedProbes("transient", traces, dsu, passives);
+      let defaultTraces = [];
+      if (probedTraces.all.length) {
+        defaultTraces = probedTraces.all.slice();
+      } else {
+        if (TB.gt.probes.ch2 && traces.has(`V(${dsu.find(Q(TB.gt.probes.ch2))})`)) defaultTraces.push(`V(${dsu.find(Q(TB.gt.probes.ch2))})`);
+        if (TB.gt.probes.ch1 && traces.has(`V(${dsu.find(Q(TB.gt.probes.ch1))})`)) defaultTraces.push(`V(${dsu.find(Q(TB.gt.probes.ch1))})`);
+        if (!defaultTraces.length && unk.length) defaultTraces.push(`V(${unk[0]})`);
+      }
 
       return {
         mode: "transient",
@@ -9502,7 +9658,7 @@ window.__tbOnReady(function(TB){
         traces,
         aliasLookup,
         defaultTraces: [...new Set(defaultTraces)],
-        meta: { tempC, tStop, tStart, steps: savedTimes.length, components: components.length }
+        meta: { tempC, tStop, tStart, steps: savedTimes.length, components: components.length, probedTraces }
       };
     }));
   }
@@ -9527,11 +9683,26 @@ window.__tbOnReady(function(TB){
         if (secV !== null) secLabels.push(sTag);
         const runInner = () => {
           const perNode = new Map();
+          const perCurr = info.passives.map(() => []);
           info.nodes.forEach((n) => perNode.set(n.root, []));
           for (const xv of xVals) {
             withParamOverride(cfg.priVar, xv, () => {
               const dc = new Map(TB.zt());
               info.nodes.forEach((n) => perNode.get(n.root).push(dc.get(n.root) || 0));
+              info.passives.forEach((p, pi) => {
+                const dv = (dc.get(p.a) || 0) - (dc.get(p.b) || 0);
+                let cur = 0;
+                if (p.kind === "R") cur = dv / p.val;
+                else if (p.kind === "L") cur = dv * 20;
+                else if (p.kind === "D") {
+                  const al = 0.026 * ((273.15 + tempC) / 300.15);
+                  const vf = p.val - 0.002 * (tempC - 27);
+                  const z = (dv - vf) / al;
+                  const sp = z > 30 ? z : z < -30 ? 0 : Math.log1p(Math.exp(z));
+                  cur = 0.2 * al * sp + 1e-9 * dv;
+                }
+                perCurr[pi].push(cur);
+              });
             });
           }
           info.nodes.forEach((n) => {
@@ -9539,17 +9710,32 @@ window.__tbOnReady(function(TB){
             traces.set(tName, Float64Array.from(perNode.get(n.root)));
             if (secV === null) n.aliases.forEach((al) => aliasLookup.set(`V(${al})`.toUpperCase(), tName));
           });
+          info.passives.forEach((p, pi) => {
+            const cName = `I(${p.name})${sTag}`;
+            traces.set(cName, Float64Array.from(perCurr[pi]));
+            if (secV === null) aliasLookup.set(cName.toUpperCase(), cName);
+          });
         };
         if (secV === null) withTemp(tempC, runInner);
         else withTemp(tempC, () => withParamOverride(cfg.secVar, secV, runInner));
       }
 
-      const defaultTraces = [];
-      const probeTarget = cfg.probeNode || TB.st.red || TB.gt.probes.ch2;
-      const rP = probeTarget ? dsu.find(TB.Q(probeTarget)) : info.nodes[0]?.root;
-      if (rP) {
-        if (secVals[0] === null && traces.has(`V(${rP})`)) defaultTraces.push(`V(${rP})`);
-        else secLabels.forEach((st) => { if (traces.has(`V(${rP})${st}`)) defaultTraces.push(`V(${rP})${st}`); });
+      const probedTraces = resolvePlacedProbes("dc", traces, dsu, info.passives);
+      let defaultTraces = [];
+      if (probedTraces.all.length && secVals[0] === null) {
+        defaultTraces = probedTraces.all.slice();
+      } else {
+        const probeTarget = cfg.probeNode || TB.st.red || TB.gt.probes.ch2;
+        const rP = probeTarget ? dsu.find(TB.Q(probeTarget)) : info.nodes[0]?.root;
+        if (rP) {
+          if (secVals[0] === null && traces.has(`V(${rP})`)) defaultTraces.push(`V(${rP})`);
+          else secLabels.forEach((st) => { if (traces.has(`V(${rP})${st}`)) defaultTraces.push(`V(${rP})${st}`); });
+        }
+        if (probedTraces.all.length && secVals[0] !== null) {
+          const base = probedTraces.all.slice();
+          defaultTraces = [];
+          base.forEach((b) => secLabels.forEach((st) => { if (traces.has(`${b}${st}`)) defaultTraces.push(`${b}${st}`); }));
+        }
       }
       if (!defaultTraces.length && traces.size) defaultTraces.push(traces.keys().next().value);
 
@@ -9566,7 +9752,7 @@ window.__tbOnReady(function(TB){
         traces,
         aliasLookup,
         defaultTraces,
-        meta: { tempC, pts: xVals.length, curves: secVals.length }
+        meta: { tempC, pts: xVals.length, curves: secVals.length, probedTraces }
       };
     });
   }
@@ -9631,6 +9817,9 @@ window.__tbOnReady(function(TB){
       const nodeMag = unk.map(() => []);
       const nodeDb = unk.map(() => []);
       const nodeDeg = unk.map(() => []);
+      const currMag = passives.map(() => []);
+      const currDb = passives.map(() => []);
+      const currDeg = passives.map(() => []);
       const onoiseArr = [];
       const inoiseArr = [];
       const noiseOutRoot = cfg.noiseOut ? rt(cfg.noiseOut) : rOut;
@@ -9697,6 +9886,25 @@ window.__tbOnReady(function(TB){
           nodeDb[k].push(20 * Math.log10(Math.max(1e-7, mg)));
           nodeDeg[k].push((Math.atan2(sol.im[k] || 0, sol.re[k] || 0) * 180) / Math.PI);
         }
+        const vRe = (rt0) => (idxMap.has(rt0) ? (sol.re[idxMap.get(rt0)] || 0) : 0);
+        const vIm = (rt0) => (idxMap.has(rt0) ? (sol.im[idxMap.get(rt0)] || 0) : 0);
+        passives.forEach((p, pi) => {
+          const dvr = vRe(p.a) - vRe(p.b), dvi = vIm(p.a) - vIm(p.b);
+          let gr = 0, gi = 0;
+          if (p.kind === "R") gr = 1 / p.val;
+          else if (p.kind === "C") gi = w0 * p.val;
+          else if (p.kind === "L") { const rL = 0.05, xl = w0 * p.val, d2 = rL * rL + xl * xl; gr = rL / d2; gi = -xl / d2; }
+          else if (p.kind === "D") {
+            const al = 0.026 * (T_K / 300.15), vf = p.val - 0.002 * (tempC - 27);
+            const sg = 1 / (1 + Math.exp(-Math.max(-30, Math.min(30, (gv(p.a) - gv(p.b) - vf) / al))));
+            gr = 0.2 * sg + 1e-9;
+          }
+          const ir = gr * dvr - gi * dvi, ii = gr * dvi + gi * dvr;
+          const cm = Math.hypot(ir, ii);
+          currMag[pi].push(cm);
+          currDb[pi].push(20 * Math.log10(Math.max(1e-9, cm)));
+          currDeg[pi].push((Math.atan2(ii, ir) * 180) / Math.PI);
+        });
 
         if (cfg.noiseEnabled && idxMap.has(noiseOutRoot)) {
           const nr = new Float64Array(y), ni = new Float64Array(y);
@@ -9760,6 +9968,13 @@ window.__tbOnReady(function(TB){
           });
         }
       });
+      passives.forEach((p, pi) => {
+        const iName = `I(${p.name})`;
+        traces.set(iName, Float64Array.from(currMag[pi]));
+        traces.set(`DB(I(${p.name}))`, Float64Array.from(currDb[pi]));
+        traces.set(`IP(I(${p.name}))`, Float64Array.from(currDeg[pi]));
+        aliasLookup.set(iName.toUpperCase(), iName);
+      });
 
       let noiseRms = null;
       if (cfg.noiseEnabled && onoiseArr.length === freqs.length) {
@@ -9815,9 +10030,14 @@ window.__tbOnReady(function(TB){
         fra = { peakDb, fcHz, phaseMargin: pm, gainMargin: gm, noiseRms };
       }
 
-      const defaultTraces = [];
-      if (idxMap.has(rOut)) defaultTraces.push(`DB(V(${rOut}))`, `VP(V(${rOut}))`);
-      if (cfg.noiseEnabled && traces.has("V(ONOISE)")) defaultTraces.push("V(ONOISE)");
+      const probedTraces = resolvePlacedProbes("ac", traces, dsu, passives);
+      let defaultTraces = [];
+      if (probedTraces.all.length) {
+        defaultTraces = probedTraces.all.slice();
+      } else if (idxMap.has(rOut)) {
+        defaultTraces.push(`DB(V(${rOut}))`, `VP(V(${rOut}))`);
+      }
+      if (cfg.noiseEnabled && traces.has("V(ONOISE)") && !defaultTraces.includes("V(ONOISE)")) defaultTraces.push("V(ONOISE)");
 
       return {
         mode: "ac",
@@ -9828,7 +10048,7 @@ window.__tbOnReady(function(TB){
         traces,
         aliasLookup,
         defaultTraces,
-        meta: { tempC, fStart: freqs[0], fStop: freqs[freqs.length - 1], fra, noiseRms }
+        meta: { tempC, fStart: freqs[0], fStop: freqs[freqs.length - 1], fra, noiseRms, probedTraces }
       };
     }));
   }
@@ -10396,8 +10616,14 @@ window.__tbOnReady(function(TB){
 
   const RELOCATED_TABS = new Set(["bode", "dcsweep", "phasor", "psweep", "control"]);
   const TRACE_COLORS = ["#f87171", "#38bdf8", "#4ade80", "#facc15", "#c084fc", "#f472b6", "#fb923c", "#2dd4bf"];
+  const V_COLORS = ["#22d3ee", "#4ade80", "#38bdf8", "#a78bfa"];
+  const I_COLORS = ["#f59e0b", "#f472b6", "#fb923c", "#facc15"];
   const escHtml = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 
+  const markers = { voltage: [], current: [] };
+  let placementMode = null; // null | "V" | "I"
+  let returnTabAfterPlace = "profile";
+  window.__tbSimMarkers = markers;
   window.__tbSimTabs = RELOCATED_TABS;
 
   const profile = {
@@ -10516,6 +10742,8 @@ window.__tbOnReady(function(TB){
           '<h3>SPICE Simulation Workbench <span class="sim-badge">EXP · PROFILE / PROBE / NOISE / MC</span></h3>' +
           '<div class="sim-hdr-actions">' +
             '<span class="mono" id="simCircuitSummary" style="font-size:11px;color:#94a3b8;">0 ICs · 0 Wires</span>' +
+            '<button type="button" class="btn sim-v-btn" id="simVProbeBtn" title="Place Voltage Probe on Breadboard Node">+V Probe</button>' +
+            '<button type="button" class="btn sim-i-btn" id="simIProbeBtn" title="Place Current Probe on Resistor, Capacitor, Inductor, or Diode">+I Probe</button>' +
             '<button type="button" class="btn sim-accent-btn" id="simHdrRunBtn">Run Simulation</button>' +
             '<button type="button" class="btn" id="btnCloseSim" aria-label="Back to Breadboard">Close</button>' +
           '</div>' +
@@ -10559,6 +10787,7 @@ window.__tbOnReady(function(TB){
                 '</div>' +
               '</div>' +
               '<div class="sim-prof-right">' +
+                '<div class="sim-probe-chips" id="simProbeChipsProf"></div>' +
                 '<div id="simProfFormHost"></div>' +
                 '<div class="sim-prof-footer">' +
                   '<span id="simStatusLine" class="mono" style="font-size:11px;color:#94a3b8;">Ready to simulate live circuit.</span>' +
@@ -10616,6 +10845,7 @@ window.__tbOnReady(function(TB){
               '<button type="button" class="btn" id="simCurMark">Mark Label</button>' +
               '<span class="mono sim-cursor-readout" id="simCursorReadout">C1 / C2 ready</span>' +
             '</div>' +
+            '<div class="sim-probe-chips" id="simProbeChipsProbe"></div>' +
             '<div class="sim-mc-banner mono" id="simMcBanner"></div>' +
             '<div class="sim-plot-wrap" id="simPlotWrap"><canvas id="simProbeCanvas" width="1120" height="420"></canvas></div>' +
             '<div class="sim-meas-dock" id="simMeasDock">' +
@@ -10650,9 +10880,295 @@ window.__tbOnReady(function(TB){
       }
     });
 
+    mountProbeBannerAndHooks();
     bindProfileEvents(modal);
     bindProbeEvents(modal);
+    renderProbeChips();
     renderProfileForm();
+  }
+
+  function resolveRoot(holeId) {
+    return TB.S.sim.dsu ? TB.S.sim.dsu.find(TB.Q(holeId)) : TB.Q(holeId);
+  }
+
+  function addVoltageProbe(holeId) {
+    if (!holeId || !TB.M.get(holeId)) return null;
+    const rt = resolveRoot(holeId);
+    if (!rt) return null;
+    const dupIdx = markers.voltage.findIndex((m) => m.root === rt || m.holeId === holeId);
+    if (dupIdx >= 0) {
+      const removed = markers.voltage.splice(dupIdx, 1)[0];
+      updateProbeBanner();
+      renderProbeChips();
+      TB.Do && TB.Do();
+      TB.U(`Removed Voltage Probe ${removed.label}.`, "ok");
+      return null;
+    }
+    const usedNums = new Set(markers.voltage.map((m) => m.num));
+    let num = 1;
+    while (usedNums.has(num)) num++;
+    const m = {
+      id: TB.genId("vp"),
+      holeId,
+      root: rt,
+      num,
+      label: `V${num}`,
+      color: V_COLORS[(num - 1) % V_COLORS.length]
+    };
+    markers.voltage.push(m);
+    updateProbeBanner();
+    renderProbeChips();
+    TB.Do && TB.Do();
+    TB.U(`Placed Voltage Probe ${m.label} at ${holeId}.`, "ok");
+    return m;
+  }
+
+  function addCurrentProbe(wireId) {
+    const w = TB.S.wires.find((x) => x.id === wireId);
+    if (!w || !w.kind || w.hidden || w._faultOpen || w._faultShort) return null;
+    const dupIdx = markers.current.findIndex((m) => m.wireId === wireId);
+    if (dupIdx >= 0) {
+      const removed = markers.current.splice(dupIdx, 1)[0];
+      updateProbeBanner();
+      renderProbeChips();
+      TB.Do && TB.Do();
+      TB.U(`Removed Current Probe I(${removed.name}).`, "ok");
+      return null;
+    }
+    const pMatch = SIM.inspectCircuit().passives.find((p) => p.w && p.w.id === wireId);
+    const name = pMatch ? pMatch.name : w.kind;
+    const m = {
+      id: TB.genId("ip"),
+      wireId,
+      name,
+      color: I_COLORS[markers.current.length % I_COLORS.length]
+    };
+    markers.current.push(m);
+    updateProbeBanner();
+    renderProbeChips();
+    TB.Do && TB.Do();
+    TB.U(`Placed Current Probe I(${m.name}).`, "ok");
+    return m;
+  }
+
+  function removeProbe(id) {
+    markers.voltage = markers.voltage.filter((m) => m.id !== id);
+    markers.current = markers.current.filter((m) => m.id !== id);
+    updateProbeBanner();
+    renderProbeChips();
+    TB.Do && TB.Do();
+  }
+
+  function clearProbes() {
+    markers.voltage = [];
+    markers.current = [];
+    updateProbeBanner();
+    renderProbeChips();
+    TB.Do && TB.Do();
+  }
+
+  function updateProbeBanner() {
+    const b = document.getElementById("simProbeBanner");
+    if (!b) return;
+    if (!placementMode) {
+      b.classList.remove("open", "mode-i");
+      return;
+    }
+    b.classList.add("open");
+    b.classList.toggle("mode-i", placementMode === "I");
+    const msg = b.querySelector("#simBannerMsg");
+    const swBtn = b.querySelector("#simBannerSwitch");
+    const total = markers.voltage.length + markers.current.length;
+    if (msg) {
+      msg.textContent = placementMode === "V"
+        ? `Click breadboard hole or IC pin to place Voltage Probe (${total} placed)`
+        : `Click Resistor, Capacitor, Inductor, or Diode to place Current Probe (${total} placed)`;
+    }
+    if (swBtn) swBtn.textContent = placementMode === "V" ? "Switch to +I" : "Switch to +V";
+  }
+
+  function startPlacement(kind) {
+    returnTabAfterPlace = probeState.tab === "bias" || probeState.tab === "probe" ? probeState.tab : "profile";
+    placementMode = kind === "I" ? "I" : "V";
+    closeSim();
+    updateProbeBanner();
+    TB.Do && TB.Do();
+  }
+
+  function stopPlacement(reopenTab) {
+    if (!placementMode && !reopenTab) return;
+    placementMode = null;
+    updateProbeBanner();
+    if (reopenTab) openSim(reopenTab === true ? returnTabAfterPlace : reopenTab);
+  }
+
+  function renderProbeChips() {
+    const hosts = [document.getElementById("simProbeChipsProf"), document.getElementById("simProbeChipsProbe")].filter(Boolean);
+    const total = markers.voltage.length + markers.current.length;
+    hosts.forEach((el) => {
+      if (!total) {
+        el.classList.remove("open");
+        el.innerHTML = "";
+        return;
+      }
+      const chips = [];
+      markers.voltage.forEach((m) => {
+        chips.push(
+          `<span class="sim-pchip" style="border-color:${escHtml(m.color)};">` +
+          `<span class="sim-pchip-dot" style="background:${escHtml(m.color)};"></span>` +
+          `${escHtml(m.label)}: ${escHtml(m.root)}` +
+          `<button type="button" class="sim-pchip-x" data-rm-probe="${escHtml(m.id)}" title="Remove Voltage Probe">x</button></span>`
+        );
+      });
+      markers.current.forEach((m) => {
+        chips.push(
+          `<span class="sim-pchip" style="border-color:${escHtml(m.color)};">` +
+          `<span class="sim-pchip-dot" style="background:${escHtml(m.color)};"></span>` +
+          `I(${escHtml(m.name)})` +
+          `<button type="button" class="sim-pchip-x" data-rm-probe="${escHtml(m.id)}" title="Remove Current Probe">x</button></span>`
+        );
+      });
+      chips.push(`<button type="button" class="btn" data-clr-probes="1" style="height:22px;padding:0 7px;font-size:10.5px;">Clear Probes</button>`);
+      el.innerHTML = chips.join("");
+      el.classList.add("open");
+      el.querySelectorAll("[data-rm-probe]").forEach((b) => {
+        b.addEventListener("click", () => removeProbe(b.dataset.rmProbe));
+      });
+      el.querySelector("[data-clr-probes]")?.addEventListener("click", clearProbes);
+    });
+  }
+
+  function ptSegDist(px, py, x1, y1, x2, y2) {
+    const dx = x2 - x1, dy = y2 - y1;
+    const len2 = dx * dx + dy * dy;
+    const t = len2 > 1e-6 ? Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / len2)) : 0;
+    return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+  }
+
+  function findPassiveWireNear(pt) {
+    const { S, M } = TB;
+    let best = null, bestD = 26;
+    for (const w of S.wires) {
+      if (!w.kind || w.hidden || w._faultOpen || w._faultShort) continue;
+      const p1 = M.get(w.from), p2 = M.get(w.to);
+      if (!p1 || !p2) continue;
+      const d = ptSegDist(pt.x, pt.y, p1.x, p1.y, p2.x, p2.y);
+      if (d <= bestD) { bestD = d; best = w; }
+    }
+    return best;
+  }
+
+  function renderSimMarkersOnBoard(svgEl) {
+    if (!svgEl) return;
+    if (!markers.voltage.length && !markers.current.length) return;
+    const { S, M } = TB;
+    const ns = "http://www.w3.org/2000/svg";
+    const mk = (tag, attrs) => {
+      const el = document.createElementNS(ns, tag);
+      for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, String(v));
+      return el;
+    };
+
+    markers.voltage.forEach((m) => {
+      const p = M.get(m.holeId);
+      if (!p) return;
+      const g = mk("g", { class: "sim-board-marker sim-v-marker", "data-sim-marker": m.id });
+      g.appendChild(mk("circle", { cx: p.x.toFixed(1), cy: p.y.toFixed(1), r: 7.5, fill: "none", stroke: m.color, "stroke-width": 2.2 }));
+      g.appendChild(mk("circle", { cx: p.x.toFixed(1), cy: p.y.toFixed(1), r: 2.5, fill: m.color }));
+      g.appendChild(mk("line", { x1: p.x.toFixed(1), y1: (p.y - 7).toFixed(1), x2: (p.x + 11).toFixed(1), y2: (p.y - 19).toFixed(1), stroke: m.color, "stroke-width": 2 }));
+      const bw = 12 + m.label.length * 6.5;
+      g.appendChild(mk("rect", { x: (p.x + 8).toFixed(1), y: (p.y - 31).toFixed(1), width: bw.toFixed(1), height: 14, rx: 4, fill: "#0f172a", stroke: m.color, "stroke-width": 1.3 }));
+      const txt = mk("text", { x: (p.x + 8 + bw / 2).toFixed(1), y: (p.y - 21).toFixed(1), "text-anchor": "middle", fill: m.color, "font-size": 9.5, "font-weight": 800, "font-family": "ui-monospace, monospace" });
+      txt.textContent = m.label;
+      g.appendChild(txt);
+      svgEl.appendChild(g);
+    });
+
+    markers.current.forEach((m) => {
+      const w = S.wires.find((x) => x.id === m.wireId);
+      if (!w || w.hidden || w._faultOpen || w._faultShort) return;
+      const p1 = M.get(w.from), p2 = M.get(w.to);
+      if (!p1 || !p2) return;
+      const mx = 0.5 * (p1.x + p2.x), my = 0.5 * (p1.y + p2.y);
+      const ang = Math.atan2(p2.y - p1.y, p2.x - p1.x);
+      const ax = mx + Math.cos(ang) * 7, ay = my + Math.sin(ang) * 7;
+      const bx = mx - Math.cos(ang) * 7, by = my - Math.sin(ang) * 7;
+      const perp = ang + Math.PI / 2;
+      const h1x = ax - Math.cos(ang) * 5 + Math.cos(perp) * 4, h1y = ay - Math.sin(ang) * 5 + Math.sin(perp) * 4;
+      const h2x = ax - Math.cos(ang) * 5 - Math.cos(perp) * 4, h2y = ay - Math.sin(ang) * 5 - Math.sin(perp) * 4;
+      const g = mk("g", { class: "sim-board-marker sim-i-marker", "data-sim-marker": m.id });
+      g.appendChild(mk("circle", { cx: mx.toFixed(1), cy: my.toFixed(1), r: 10, fill: "rgba(15,23,42,0.75)", stroke: m.color, "stroke-width": 1.6 }));
+      g.appendChild(mk("line", { x1: bx.toFixed(1), y1: by.toFixed(1), x2: ax.toFixed(1), y2: ay.toFixed(1), stroke: m.color, "stroke-width": 2 }));
+      g.appendChild(mk("polygon", { points: `${ax.toFixed(1)},${ay.toFixed(1)} ${h1x.toFixed(1)},${h1y.toFixed(1)} ${h2x.toFixed(1)},${h2y.toFixed(1)}`, fill: m.color }));
+      const lblTxt = `I(${m.name})`;
+      const bw = 10 + lblTxt.length * 6;
+      g.appendChild(mk("rect", { x: (mx + 9).toFixed(1), y: (my - 23).toFixed(1), width: bw.toFixed(1), height: 14, rx: 4, fill: "#0f172a", stroke: m.color, "stroke-width": 1.3 }));
+      const txt = mk("text", { x: (mx + 9 + bw / 2).toFixed(1), y: (my - 13).toFixed(1), "text-anchor": "middle", fill: m.color, "font-size": 9.5, "font-weight": 800, "font-family": "ui-monospace, monospace" });
+      txt.textContent = lblTxt;
+      g.appendChild(txt);
+      svgEl.appendChild(g);
+    });
+  }
+
+  function mountProbeBannerAndHooks() {
+    if (!document.getElementById("simProbeBanner")) {
+      const b = document.createElement("div");
+      b.id = "simProbeBanner";
+      b.className = "sim-probe-banner";
+      b.innerHTML =
+        '<span id="simBannerMsg" class="mono"></span>' +
+        '<div style="display:flex;gap:5px;flex-wrap:wrap;">' +
+          '<button type="button" class="btn" id="simBannerSwitch">Switch</button>' +
+          '<button type="button" class="btn sim-accent-btn" id="simBannerRun">Done &amp; Run</button>' +
+          '<button type="button" class="btn" id="simBannerBack">Back to Sim</button>' +
+        '</div>';
+      document.body.appendChild(b);
+      b.querySelector("#simBannerSwitch").addEventListener("click", () => {
+        placementMode = placementMode === "V" ? "I" : "V";
+        updateProbeBanner();
+      });
+      b.querySelector("#simBannerRun").addEventListener("click", () => {
+        stopPlacement(true);
+        executeProfile();
+      });
+      b.querySelector("#simBannerBack").addEventListener("click", () => stopPlacement(true));
+    }
+
+    const prevAfterFlow = window.__tbAfterFlow;
+    window.__tbAfterFlow = function (svgEl) {
+      if (prevAfterFlow) prevAfterFlow(svgEl);
+      renderSimMarkersOnBoard(svgEl);
+    };
+
+    if (TB.O && !TB.O.dataset.simProbeHooked) {
+      TB.O.dataset.simProbeHooked = "1";
+      TB.O.addEventListener("pointerdown", (ev) => {
+        if (!placementMode) return;
+        if (ev.target.closest("#simProbeBanner")) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        const pt = TB.re(ev.clientX, ev.clientY);
+        if (placementMode === "V") {
+          const nd = TB.hitNode(ev.clientX, ev.clientY, pt.x, pt.y, ev.pointerType === "touch", ev.target);
+          if (nd) addVoltageProbe(nd.id);
+          else TB.U("Click closer to a breadboard hole or IC pin.", "err");
+        } else {
+          const wEl = ev.target.closest("[data-wid]");
+          let hitW = wEl ? TB.S.wires.find((w) => w.id === wEl.dataset.wid) : null;
+          if (hitW && (!hitW.kind || hitW.hidden || hitW._faultOpen || hitW._faultShort)) hitW = null;
+          if (!hitW) hitW = findPassiveWireNear(pt);
+          if (hitW) addCurrentProbe(hitW.id);
+          else TB.U("Click directly on a passive element (R, C, L, or D).", "err");
+        }
+      }, true);
+    }
+
+    if (!window.__tbSimPlaceEscHooked) {
+      window.__tbSimPlaceEscHooked = true;
+      window.addEventListener("keydown", (ev) => {
+        if (ev.key === "Escape" && placementMode) stopPlacement(true);
+      });
+    }
   }
 
   function renderNodeOptions(includeEmpty, emptyLbl) {
@@ -10881,6 +11397,8 @@ window.__tbOnReady(function(TB){
     });
 
     const doRun = () => executeProfile();
+    modal.querySelector("#simVProbeBtn").addEventListener("click", () => startPlacement("V"));
+    modal.querySelector("#simIProbeBtn").addEventListener("click", () => startPlacement("I"));
     modal.querySelector("#simRunBtn").addEventListener("click", doRun);
     modal.querySelector("#simHdrRunBtn").addEventListener("click", doRun);
     modal.querySelector("#simResetBtn").addEventListener("click", () => {
@@ -10955,11 +11473,19 @@ window.__tbOnReady(function(TB){
     probeState.zoomX = [0, 1];
     probeState.fftMode = false;
     probeState.marks = [];
-    probeState.plots = [{ id: 1, traces: res.defaultTraces.slice(0, 4), y2Traces: [], logY: false }];
+    const ptMeta = res.meta?.probedTraces;
+    if (ptMeta && ptMeta.voltage.length && ptMeta.current.length) {
+      probeState.dualY = true;
+      probeState.plots = [{ id: 1, traces: ptMeta.voltage.slice(0, 4), y2Traces: ptMeta.current.slice(0, 4), logY: false }];
+    } else {
+      probeState.dualY = false;
+      probeState.plots = [{ id: 1, traces: res.defaultTraces.slice(0, 4), y2Traces: [], logY: false }];
+    }
     probeState.activePlot = 0;
     probeState.activeTraceIdx = 0;
     if (status) status.textContent = `${res.mode.toUpperCase()} completed in ${ms} ms (${res.x.length} samples, ${res.traces.size} traces).`;
     populateTraceSelector();
+    renderProbeChips();
     renderMcBanner();
     renderMeasurements();
     syncPlotButtons();
@@ -11464,19 +11990,21 @@ window.__tbOnReady(function(TB){
       if (s2.length) drawGroup(s2, y2Min, y2Max, s1.length);
 
       // Left & Right Y axis ticks
+      const y1IsCurr = s1.length > 0 && s1.every((s) => s.name.startsWith("I("));
+      const y2IsCurr = s2.length > 0 && s2.every((s) => s.name.startsWith("I("));
       ctx.fillStyle = "#94a3b8";
       ctx.font = "10px ui-monospace, monospace";
       ctx.textAlign = "right";
       for (let gy = 0; gy <= 6; gy += 2) {
         const v = y1Max - (gy / 6) * (y1Max - y1Min);
-        ctx.fillText(pl.logY ? `1e${v.toFixed(1)}` : v.toFixed(2), padL - 5, yTop + padT + (gy / 6) * ph + 3);
+        ctx.fillText(pl.logY ? `1e${v.toFixed(1)}` : y1IsCurr ? TB.lt(v, "A") : v.toFixed(2), padL - 5, yTop + padT + (gy / 6) * ph + 3);
       }
       if (probeState.dualY && s2.length) {
         ctx.textAlign = "left";
         ctx.fillStyle = "#c084fc";
         for (let gy = 0; gy <= 6; gy += 2) {
           const v = y2Max - (gy / 6) * (y2Max - y2Min);
-          ctx.fillText(pl.logY ? `1e${v.toFixed(1)}` : v.toFixed(2), padL + pw + 5, yTop + padT + (gy / 6) * ph + 3);
+          ctx.fillText(pl.logY ? `1e${v.toFixed(1)}` : y2IsCurr ? TB.lt(v, "A") : v.toFixed(2), padL + pw + 5, yTop + padT + (gy / 6) * ph + 3);
         }
       }
 
@@ -11590,6 +12118,14 @@ window.__tbOnReady(function(TB){
 
     meta.textContent = `.OP Temperature = ${res.tempC} deg C | Nodes = ${res.nodeRows?.length || 0} | Passives = ${res.branchRows?.length || 0}`;
     const cHtml = [];
+    if (res.probedRows && res.probedRows.length) {
+      cHtml.push(
+        `<div class="sim-box"><b style="color:#22d3ee;font-size:12px;">Placed Probes (.OP)</b>` +
+        `<div class="mono" style="font-size:12px;">` +
+        res.probedRows.map((pr) => `${escHtml(pr.label)} (${escHtml(pr.target)}) = ${escHtml(pr.valueStr)}`).join("<br/>") +
+        `</div></div>`
+      );
+    }
     if (res.tfResult) {
       const tf = res.tfResult;
       cHtml.push(
@@ -11667,8 +12203,10 @@ window.__tbOnReady(function(TB){
       else if (tab === "dcsweep") TB.fo && TB.fo();
       else if (window.__tbSuiteTab) window.__tbSuiteTab(tab);
     } else if (tab === "profile") {
+      renderProbeChips();
       renderProfileForm();
     } else if (tab === "probe") {
+      renderProbeChips();
       drawProbe();
       requestAnimationFrame(drawProbe);
     }
@@ -11697,6 +12235,15 @@ window.__tbOnReady(function(TB){
   window.__tbSimRun = executeProfile;
   window.__tbSimState = probeState;
   window.__tbSimProfile = profile;
+  window.__tbSimProbes = {
+    startPlacement,
+    stopPlacement,
+    addVoltageProbe,
+    addCurrentProbe,
+    removeProbe,
+    clearProbes,
+    list: () => ({ voltage: [...markers.voltage], current: [...markers.current] })
+  };
   window.__tbSimRedirect = function (tab) {
     if (!RELOCATED_TABS.has(tab)) return false;
     openSim(tab);
@@ -11713,13 +12260,20 @@ window.__tbOnReady(function(TB){
     probeState.dataset = null;
     probeState.biasResult = null;
     probeState.marks = [];
+    markers.voltage = [];
+    markers.current = [];
+    stopPlacement(false);
+    renderProbeChips();
     renderMcBanner();
+    TB.Do && TB.Do();
   });
 
   window.__tbExtraCommands = (window.__tbExtraCommands || []).concat([
     { title: "Sim Workbench: Simulation Settings (Transient / DC / AC / MC)", cat: "Sim", sub: "Configure SPICE simulation profile, sweeps, Monte Carlo, and temperature", run: () => openSim("profile") },
     { title: "Sim Workbench: Probe Waveform Viewer", cat: "Sim", sub: "Interactive PSpice-style dark-grid plots, cursors, f(x), FFT, and HTML/MATLAB export", run: () => openSim("probe") },
-    { title: "Sim Workbench: Bias Point (.OP / .TF / .SENS)", cat: "Sim", sub: "Compute DC operating point, transfer function gain/Rin/Rout, and sensitivity", run: () => openSim("bias") }
+    { title: "Sim Workbench: Bias Point (.OP / .TF / .SENS)", cat: "Sim", sub: "Compute DC operating point, transfer function gain/Rin/Rout, and sensitivity", run: () => openSim("bias") },
+    { title: "Sim: Place Voltage Probe (V Marker)", cat: "Sim", sub: "Click any breadboard hole or IC pin to plot its node voltage", run: () => startPlacement("V") },
+    { title: "Sim: Place Current Probe (I Marker)", cat: "Sim", sub: "Click any passive resistor, capacitor, inductor, or diode to plot its current", run: () => startPlacement("I") }
   ]);
 
   mountTopbarAndModal();
